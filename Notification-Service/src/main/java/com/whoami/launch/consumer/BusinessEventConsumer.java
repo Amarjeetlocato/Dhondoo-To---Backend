@@ -60,7 +60,22 @@ public class BusinessEventConsumer {
     	public void consumeChatNotification(
     	        ChatNotificationEvent event) {
 
-    	}
+        if (event != null && event.getReceiverId() != null) {
+            com.whoami.launch.dto.NotificationRequest request = com.whoami.launch.dto.NotificationRequest.builder()
+                    .userId(event.getReceiverId())
+                    .title("New Chat Message 💬")
+                    .message(event.getMessagePreview() != null ? event.getMessagePreview() : "You have a new message")
+                    .imageUrl(event.getSenderImage())
+                    .targetId(event.getConversationId())
+                    .targetType("CHAT")
+                    .type(com.whoami.launch.enums.NotificationType.CHAT)
+                    .sendPush(true)
+                    .deepLink("/chat/" + event.getConversationId())
+                    .build();
+
+            notificationService.createNotification(request);
+        }
+    }
 
     @KafkaListener(
             topics = KafkaTopics.BUSINESS_OPERATION_EVENTS,
