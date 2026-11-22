@@ -24,13 +24,26 @@ public class FirebaseConfig {
 
         try {
             InputStream is = null;
-            ClassPathResource resource = new ClassPathResource("firebase-config.json");
-            if (resource.exists()) {
-                is = resource.getInputStream();
-            } else {
-                java.io.File externalFile = new java.io.File("/app/firebase-config.json");
-                if (externalFile.exists()) {
-                    is = new java.io.FileInputStream(externalFile);
+            String envPath = System.getenv("FIREBASE_CONFIG_PATH");
+            if (envPath != null && !envPath.isBlank()) {
+                java.io.File envFile = new java.io.File(envPath);
+                if (envFile.exists()) {
+                    log.info("Found Firebase config via FIREBASE_CONFIG_PATH at: {}", envPath);
+                    is = new java.io.FileInputStream(envFile);
+                }
+            }
+
+            if (is == null) {
+                ClassPathResource resource = new ClassPathResource("firebase-config.json");
+                if (resource.exists()) {
+                    log.info("Found Firebase config in classpath: firebase-config.json");
+                    is = resource.getInputStream();
+                } else {
+                    java.io.File externalFile = new java.io.File("/app/firebase-config.json");
+                    if (externalFile.exists()) {
+                        log.info("Found Firebase config at /app/firebase-config.json");
+                        is = new java.io.FileInputStream(externalFile);
+                    }
                 }
             }
 
@@ -44,9 +57,11 @@ public class FirebaseConfig {
                     log.info("Firebase App initialized successfully");
                     return FirebaseApp.initializeApp(options);
                 }
+            } else {
+                log.warn("Firebase config file not found (checked FIREBASE_CONFIG_PATH, classpath, and /app/firebase-config.json)");
             }
         } catch (Exception e) {
-            log.warn("Firebase App initialization failed/skipped: {}", e.getMessage());
+            log.error("Firebase App initialization failed: {}", e.getMessage(), e);
         }
         return null;
     }
