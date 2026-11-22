@@ -48,43 +48,13 @@ public class NotificationTemplateServiceImpl
                                 .build()
                 );
 
-                case ORDER -> List.of(
-                        NotificationActionDTO.builder()
-                                .key("TRACK_ORDER")
-                                .label("Track Order")
-                                .type("DEEP_LINK")
-                                .build()
-                );
+                case ORDER -> List.of();
 
-                case PRODUCT -> List.of(
-                        NotificationActionDTO.builder()
-                                .key("VIEW_PRODUCT")
-                                .label("View Product")
-                                .type("DEEP_LINK")
-                                .build(),
+                case PRODUCT -> List.of();
 
-                        NotificationActionDTO.builder()
-                                .key("VIEW_SHOP")
-                                .label("View Shop")
-                                .type("DEEP_LINK")
-                                .build()
-                );
-
-                case SERVICE -> List.of(
-                        NotificationActionDTO.builder()
-                                .key("VIEW_SERVICE")
-                                .label("View Service")
-                                .type("DEEP_LINK")
-                                .build()
-                );
+                case SERVICE -> List.of();
 
                 case REEL -> List.of(
-                        NotificationActionDTO.builder()
-                                .key("VIEW_REEL")
-                                .label("View Reel")
-                                .type("DEEP_LINK")
-                                .build(),
-
                         NotificationActionDTO.builder()
                                 .key("LIKE_REEL")
                                 .label("Like")
@@ -98,12 +68,6 @@ public class NotificationTemplateServiceImpl
                 );
 
                 case FOLLOW -> List.of(
-                        NotificationActionDTO.builder()
-                                .key("VIEW_SHOP")
-                                .label("View Shop")
-                                .type("DEEP_LINK")
-                                .build(),
-
                         NotificationActionDTO.builder()
                                 .key("FOLLOW_SHOP")
                                 .label("Follow")
@@ -130,8 +94,14 @@ public class NotificationTemplateServiceImpl
             NotificationType type,
             String targetId) {
 
-        if (targetId == null) {
-            return "";
+        if (targetId == null || targetId.isBlank()) {
+            return switch (type) {
+                case ORDER -> "/orders";
+                case CHAT -> "/chat";
+                case REEL -> "/reels";
+                case SHOP -> "/account";
+                default -> "";
+            };
         }
 
         return switch (type) {

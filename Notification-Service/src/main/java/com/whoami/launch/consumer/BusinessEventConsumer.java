@@ -51,9 +51,9 @@ public class BusinessEventConsumer {
         } else if (event instanceof java.util.Map<?, ?> map) {
             String eventType = map.get("eventType") != null ? map.get("eventType").toString() : null;
             String userId = map.get("userId") != null ? map.get("userId").toString() : null;
-            String businessName = map.get("businessName") != null ? map.get("businessName").toString() : null;
+            String businessName = map.get("businessName") != null ? map.get("businessName").toString() : "Your Shop";
             String businessId = map.get("businessId") != null ? map.get("businessId").toString() : null;
-            if (userId != null && businessName != null) {
+            if (userId != null) {
                 if ("BUSINESS_CREATED".equals(eventType) || "SHOP_CREATED".equals(eventType)) {
                     notificationService.createNotification(
                             com.whoami.launch.dto.NotificationRequest.builder()
@@ -68,12 +68,27 @@ public class BusinessEventConsumer {
                                     .build()
                     );
                 } else if ("BUSINESS_STATUS_CHANGED".equals(eventType)) {
-                    String status = (String) map.get("status");
+                    String status = map.get("businessStatus") != null
+                            ? map.get("businessStatus").toString()
+                            : (map.get("status") != null ? map.get("status").toString() : "Updated");
                     notificationService.createNotification(
                             com.whoami.launch.dto.NotificationRequest.builder()
                                     .userId(userId)
                                     .title("Shop Status Updated 🏪")
-                                    .message("Your shop status has been updated to: " + (status != null ? status : "Active"))
+                                    .message("Your shop '" + businessName + "' status has been updated to: " + status)
+                                    .targetId(businessId)
+                                    .targetType("SHOP")
+                                    .type(com.whoami.launch.enums.NotificationType.SHOP)
+                                    .sendPush(true)
+                                    .deepLink("/shop/account")
+                                    .build()
+                    );
+                } else if ("BUSINESS_DELETED".equals(eventType)) {
+                    notificationService.createNotification(
+                            com.whoami.launch.dto.NotificationRequest.builder()
+                                    .userId(userId)
+                                    .title("Shop Deleted 🗑️")
+                                    .message("Your shop '" + businessName + "' has been removed.")
                                     .targetId(businessId)
                                     .targetType("SHOP")
                                     .type(com.whoami.launch.enums.NotificationType.SHOP)

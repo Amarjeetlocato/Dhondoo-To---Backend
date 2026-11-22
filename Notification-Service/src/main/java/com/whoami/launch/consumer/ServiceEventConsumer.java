@@ -31,5 +31,55 @@ public class ServiceEventConsumer {
 		else if (event instanceof ServiceDeletedEvent e) {
 			notificationService.handleServiceDeleted(e);
 		}
+
+		else if (event instanceof java.util.Map<?, ?> map) {
+			String eventType = map.get("eventType") != null ? map.get("eventType").toString() : null;
+			String userId = map.get("userId") != null ? map.get("userId").toString() : null;
+			String serviceId = map.get("serviceId") != null ? map.get("serviceId").toString() : null;
+			String serviceName = map.get("serviceName") != null ? map.get("serviceName").toString() : "Service";
+
+			if (userId != null && serviceId != null) {
+				if ("SERVICE_DELETED".equals(eventType)) {
+					notificationService.createNotification(
+							com.whoami.launch.dto.NotificationRequest.builder()
+									.userId(userId)
+									.title("Service Deleted 🗑️")
+									.message("Service '" + serviceName + "' was deleted.")
+									.targetId(serviceId)
+									.targetType("SERVICE")
+									.type(com.whoami.launch.enums.NotificationType.SERVICE)
+									.sendPush(true)
+									.deepLink("/shop/account")
+									.build()
+					);
+				} else if ("SERVICE_UPDATED".equals(eventType)) {
+					notificationService.createNotification(
+							com.whoami.launch.dto.NotificationRequest.builder()
+									.userId(userId)
+									.title("Service Updated ✏️")
+									.message("Service '" + serviceName + "' was updated successfully.")
+									.targetId(serviceId)
+									.targetType("SERVICE")
+									.type(com.whoami.launch.enums.NotificationType.SERVICE)
+									.sendPush(true)
+									.deepLink("/service/" + serviceId)
+									.build()
+					);
+				} else {
+					notificationService.createNotification(
+							com.whoami.launch.dto.NotificationRequest.builder()
+									.userId(userId)
+									.title("Service Created 🛠️")
+									.message("Your service '" + serviceName + "' has been created successfully.")
+									.targetId(serviceId)
+									.targetType("SERVICE")
+									.type(com.whoami.launch.enums.NotificationType.SERVICE)
+									.sendPush(true)
+									.deepLink("/service/" + serviceId)
+									.build()
+					);
+				}
+			}
+		}
 	}
 }

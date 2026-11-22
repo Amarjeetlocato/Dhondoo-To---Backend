@@ -74,15 +74,14 @@ public class NotificationServiceImpl
                 "NOTIF_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
 
         String actionsJson =
-                templateService.buildActions(
-                        request.getType()
-                );
+                request.getActionsJson() != null && !request.getActionsJson().isBlank()
+                        ? request.getActionsJson()
+                        : templateService.buildActions(request.getType());
 
         String deepLink =
-                templateService.buildDeepLink(
-                        request.getType(),
-                        request.getTargetId()
-                );
+                request.getDeepLink() != null && !request.getDeepLink().isBlank()
+                        ? request.getDeepLink()
+                        : templateService.buildDeepLink(request.getType(), request.getTargetId());
 
         Notification notification =
                 Notification.builder()

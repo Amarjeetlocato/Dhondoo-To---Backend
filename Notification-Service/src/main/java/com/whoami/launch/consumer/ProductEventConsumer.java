@@ -56,6 +56,56 @@ public class ProductEventConsumer {
 
             notificationService.handleProductDeleted(e);
         }
+
+        else if (event instanceof java.util.Map<?, ?> map) {
+            String eventType = map.get("eventType") != null ? map.get("eventType").toString() : null;
+            String userId = map.get("userId") != null ? map.get("userId").toString() : null;
+            String productId = map.get("productId") != null ? map.get("productId").toString() : null;
+            String productName = map.get("productName") != null ? map.get("productName").toString() : "Product";
+
+            if (userId != null && productId != null) {
+                if ("PRODUCT_DELETED".equals(eventType)) {
+                    notificationService.createNotification(
+                            com.whoami.launch.dto.NotificationRequest.builder()
+                                    .userId(userId)
+                                    .title("Product Deleted 🗑️")
+                                    .message("Product '" + productName + "' was deleted.")
+                                    .targetId(productId)
+                                    .targetType("PRODUCT")
+                                    .type(com.whoami.launch.enums.NotificationType.PRODUCT)
+                                    .sendPush(true)
+                                    .deepLink("/shop/account")
+                                    .build()
+                    );
+                } else if ("PRODUCT_UPDATED".equals(eventType)) {
+                    notificationService.createNotification(
+                            com.whoami.launch.dto.NotificationRequest.builder()
+                                    .userId(userId)
+                                    .title("Product Updated ✏️")
+                                    .message("Product '" + productName + "' was updated successfully.")
+                                    .targetId(productId)
+                                    .targetType("PRODUCT")
+                                    .type(com.whoami.launch.enums.NotificationType.PRODUCT)
+                                    .sendPush(true)
+                                    .deepLink("/product/" + productId)
+                                    .build()
+                    );
+                } else {
+                    notificationService.createNotification(
+                            com.whoami.launch.dto.NotificationRequest.builder()
+                                    .userId(userId)
+                                    .title("Product Created 📦")
+                                    .message("Your product '" + productName + "' has been created successfully.")
+                                    .targetId(productId)
+                                    .targetType("PRODUCT")
+                                    .type(com.whoami.launch.enums.NotificationType.PRODUCT)
+                                    .sendPush(true)
+                                    .deepLink("/product/" + productId)
+                                    .build()
+                    );
+                }
+            }
+        }
     }
 
 }

@@ -101,6 +101,20 @@ public class FCMServiceImpl implements FCMService {
                             )
 
                             .putData(
+                                    "title",
+                                    notification.getTitle() != null
+                                            ? notification.getTitle()
+                                            : ""
+                            )
+
+                            .putData(
+                                    "body",
+                                    notification.getMessage() != null
+                                            ? notification.getMessage()
+                                            : ""
+                            )
+
+                            .putData(
                                     "notificationId",
                                     notification.getNotificationId() != null
                                             ? notification.getNotificationId()
@@ -154,6 +168,12 @@ public class FCMServiceImpl implements FCMService {
                                     notification.getDeepLink() != null
                                             ? notification.getDeepLink()
                                             : ""
+                            )
+
+                            .setAndroidConfig(
+                                    com.google.firebase.messaging.AndroidConfig.builder()
+                                            .setPriority(com.google.firebase.messaging.AndroidConfig.Priority.HIGH)
+                                            .build()
                             )
 
                             .setToken(deviceToken)
@@ -255,6 +275,20 @@ public class FCMServiceImpl implements FCMService {
                                                     notification.getMessage()
                                             )
                                             .build()
+                            )
+
+                            .putData(
+                                    "title",
+                                    notification.getTitle() != null
+                                            ? notification.getTitle()
+                                            : ""
+                            )
+
+                            .putData(
+                                    "body",
+                                    notification.getMessage() != null
+                                            ? notification.getMessage()
+                                            : ""
                             )
 
                             .putData(
