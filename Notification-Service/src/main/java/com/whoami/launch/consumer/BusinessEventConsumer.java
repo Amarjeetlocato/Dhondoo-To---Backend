@@ -49,10 +49,10 @@ public class BusinessEventConsumer {
             notificationService.handleBusinessStatusChanged(e);
 
         } else if (event instanceof java.util.Map<?, ?> map) {
-            String eventType = (String) map.get("eventType");
-            String userId = (String) map.get("userId");
-            String businessName = (String) map.get("businessName");
-            String businessId = (String) map.get("businessId");
+            String eventType = map.get("eventType") != null ? map.get("eventType").toString() : null;
+            String userId = map.get("userId") != null ? map.get("userId").toString() : null;
+            String businessName = map.get("businessName") != null ? map.get("businessName").toString() : null;
+            String businessId = map.get("businessId") != null ? map.get("businessId").toString() : null;
             if (userId != null && businessName != null) {
                 if ("BUSINESS_CREATED".equals(eventType) || "SHOP_CREATED".equals(eventType)) {
                     notificationService.createNotification(

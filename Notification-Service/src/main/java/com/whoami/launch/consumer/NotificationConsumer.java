@@ -90,18 +90,18 @@ public class NotificationConsumer {
 
         } else if (event instanceof java.util.Map<?, ?> map) {
             try {
-                String userId = (String) map.get("userId");
+                String userId = map.get("userId") != null ? map.get("userId").toString() : null;
                 if (userId == null) {
-                    userId = (String) map.get("receiverId");
+                    userId = map.get("receiverId") != null ? map.get("receiverId").toString() : null;
                 }
                 if (userId != null && !userId.isBlank()) {
-                    String title = (String) map.getOrDefault("title", "Dhondoo Notification");
-                    String message = (String) map.getOrDefault("message", "");
-                    String targetId = (String) map.get("targetId");
-                    String targetType = (String) map.get("targetType");
-                    String imageUrl = (String) map.get("imageUrl");
-                    String deepLink = (String) map.get("deepLink");
-                    String typeStr = (String) map.getOrDefault("type", "SYSTEM");
+                    String title = map.get("title") != null ? map.get("title").toString() : "Dhondoo Notification";
+                    String message = map.get("message") != null ? map.get("message").toString() : "";
+                    String targetId = map.get("targetId") != null ? map.get("targetId").toString() : null;
+                    String targetType = map.get("targetType") != null ? map.get("targetType").toString() : null;
+                    String imageUrl = map.get("imageUrl") != null ? map.get("imageUrl").toString() : null;
+                    String deepLink = map.get("deepLink") != null ? map.get("deepLink").toString() : null;
+                    String typeStr = map.get("type") != null ? map.get("type").toString() : "SYSTEM";
                     NotificationType type = NotificationType.SYSTEM;
                     try {
                         type = NotificationType.valueOf(typeStr.toUpperCase());
