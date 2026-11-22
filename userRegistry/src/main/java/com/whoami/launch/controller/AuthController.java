@@ -48,7 +48,64 @@ public class AuthController {
         this.userService = userService;
     }
 
-    // ================= GET USER =================
+    // ================= GET AUTHENTICATED USER (HOME / ME) =================
+
+    @GetMapping({"/home", "/me"})
+    public ResponseEntity<ApiResponse<UserResponse>> getAuthenticatedUser(
+            Principal principal) {
+
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(
+                            new ApiResponse<>(
+                                    false,
+                                    "Unauthorized",
+                                    null
+                            )
+                    );
+        }
+
+        try {
+            com.whoami.launch.entity.User user =
+                    userService.getUserByEmail(principal.getName());
+
+            if (user == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(
+                                new ApiResponse<>(
+                                        false,
+                                        "User not found",
+                                        null
+                                )
+                        );
+            }
+
+            UserResponse response = new UserResponse();
+            response.setUserId(user.getUserId());
+            response.setFullName(user.getFullName());
+            response.setEmail(user.getEmail());
+            response.setVerified(user.isVerified());
+
+            return ResponseEntity.ok(
+                    new ApiResponse<>(
+                            true,
+                            "Welcome",
+                            response
+                    )
+            );
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(
+                            new ApiResponse<>(
+                                    false,
+                                    "User not found: " + e.getMessage(),
+                                    null
+                            )
+                    );
+        }
+    }
+
+    // ================= GET USER BY ID =================
 
     @GetMapping("/{userId}")
     public ResponseEntity<ApiResponse<UserResponse>> getUserByUserId(

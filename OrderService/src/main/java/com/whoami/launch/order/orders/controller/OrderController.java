@@ -60,17 +60,20 @@ public class OrderController {
                         businessId));
     }
 
-    @PutMapping("/business/orders/status/{orderId}")
+    @PutMapping({"/business/orders/status/{orderId}", "/shop/orders/status/{orderId}"})
     public ResponseEntity<OrderResponse> updateOrderStatus(
             @PathVariable String orderId,
-            @RequestParam String businessId,
+            @RequestParam(required = false) String businessId,
+            @RequestParam(required = false) String shopId,
             @Valid @RequestBody OrderStatusUpdateRequest request) {
+
+        String targetBusinessId = (businessId != null && !businessId.isBlank()) ? businessId : shopId;
 
         return ResponseEntity.ok(
                 orderService.updateOrderStatus(
                         orderId,
                         request.getStatus(),
-                        businessId));
+                        targetBusinessId));
     }
 
     @PostMapping("/{orderId}/dispatch-parcel")
