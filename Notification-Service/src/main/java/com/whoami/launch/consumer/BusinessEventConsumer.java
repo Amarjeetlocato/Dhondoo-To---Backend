@@ -48,6 +48,41 @@ public class BusinessEventConsumer {
         } else if (event instanceof BusinessStatusChangedEvent e) {
             notificationService.handleBusinessStatusChanged(e);
 
+        } else if (event instanceof java.util.Map<?, ?> map) {
+            String eventType = (String) map.get("eventType");
+            String userId = (String) map.get("userId");
+            String businessName = (String) map.get("businessName");
+            String businessId = (String) map.get("businessId");
+            if (userId != null && businessName != null) {
+                if ("BUSINESS_CREATED".equals(eventType) || "SHOP_CREATED".equals(eventType)) {
+                    notificationService.createNotification(
+                            com.whoami.launch.dto.NotificationRequest.builder()
+                                    .userId(userId)
+                                    .title("Shop Created 🎉")
+                                    .message("Congratulations! Your shop '" + businessName + "' was created successfully.")
+                                    .targetId(businessId)
+                                    .targetType("SHOP")
+                                    .type(com.whoami.launch.enums.NotificationType.SHOP)
+                                    .sendPush(true)
+                                    .deepLink("/shop/account")
+                                    .build()
+                    );
+                } else if ("BUSINESS_STATUS_CHANGED".equals(eventType)) {
+                    String status = (String) map.get("status");
+                    notificationService.createNotification(
+                            com.whoami.launch.dto.NotificationRequest.builder()
+                                    .userId(userId)
+                                    .title("Shop Status Updated 🏪")
+                                    .message("Your shop status has been updated to: " + (status != null ? status : "Active"))
+                                    .targetId(businessId)
+                                    .targetType("SHOP")
+                                    .type(com.whoami.launch.enums.NotificationType.SHOP)
+                                    .sendPush(true)
+                                    .deepLink("/shop/account")
+                                    .build()
+                    );
+                }
+            }
         } else {
             System.out.println("Unknown event: " + event.getClass());
         }

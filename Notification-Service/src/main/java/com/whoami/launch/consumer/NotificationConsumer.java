@@ -4,6 +4,8 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.locato.constants.events.chat.ChatNotificationEvent;
 import com.locato.dto.NotificationEvent;
 import com.whoami.launch.dto.NotificationRequest;
@@ -19,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 public class NotificationConsumer {
 
     private final NotificationService notificationService;
+    private final ObjectMapper objectMapper;
 
     @KafkaListener(
             topics = {"notification-topic", "notification-events"},
@@ -53,6 +56,23 @@ public class NotificationConsumer {
 
             notificationService.createNotification(request);
 
+        } else if (event instanceof com.whoami.launch.dto.NotificationEvent ne2) {
+            NotificationRequest request = NotificationRequest.builder()
+                    .userId(ne2.getUserId())
+                    .title(ne2.getTitle())
+                    .message(ne2.getMessage())
+                    .imageUrl(ne2.getImageUrl())
+                    .targetId(ne2.getTargetId())
+                    .targetType(ne2.getTargetType())
+                    .type(ne2.getType() != null ? ne2.getType() : NotificationType.SYSTEM)
+                    .sendPush(ne2.getSendPush() != null ? ne2.getSendPush() : true)
+                    .metadataJson(ne2.getMetadataJson())
+                    .actionsJson(ne2.getActionsJson())
+                    .deepLink(ne2.getDeepLink())
+                    .build();
+
+            notificationService.createNotification(request);
+
         } else if (event instanceof ChatNotificationEvent ce) {
             NotificationRequest request = NotificationRequest.builder()
                     .userId(ce.getReceiverId())
@@ -67,6 +87,87 @@ public class NotificationConsumer {
                     .build();
 
             notificationService.createNotification(request);
+
+        } else if (event instanceof java.util.Map<?, ?> map) {
+            try {
+                String userId = (String) map.get("userId");
+                if (userId == null) {
+                    userId = (String) map.get("receiverId");
+                }
+                if (userId != null && !userId.isBlank()) {
+                    String title = (String) map.getOrDefault("title", "Dhondoo Notification");
+                    String message = (String) map.getOrDefault("message", "");
+                    String targetId = (String) map.get("targetId");
+                    String targetType = (String) map.get("targetType");
+                    String imageUrl = (String) map.get("imageUrl");
+                    String deepLink = (String) map.get("deepLink");
+                    String typeStr = (String) map.getOrDefault("type", "SYSTEM");
+                    NotificationType type = NotificationType.SYSTEM;
+                    try {
+                        type = NotificationType.valueOf(typeStr.toUpperCase());
+                    } catch (Exception ignored) {
+                    }
+
+                    Boolean sendPush = true;
+                    if (map.containsKey("sendPush")) {
+                        Object sp = map.get("sendPush");
+                        if (sp instanceof Boolean b) sendPush = b;
+                    }
+
+                    NotificationRequest request = NotificationRequest.builder()
+                            .userId(userId)
+                            .title(title)
+                            .message(message)
+                            .imageUrl(imageUrl)
+                            .targetId(targetId)
+                            .targetType(targetType)
+                            .type(type)
+                            .sendPush(sendPush)
+                            .deepLink(deepLink)
+                            .build();
+
+                    notificationService.createNotification(request);
+                }
+            } catch (Exception e) {
+                log.warn("Failed to parse map notification event: {}", e.getMessage());
+            }
+
+        } else if (event instanceof String jsonStr) {
+            try {
+                JsonNode root = objectMapper.readTree(jsonStr);
+                String userId = root.has("userId") ? root.get("userId").asText() : (root.has("receiverId") ? root.get("receiverId").asText() : null);
+                if (userId != null && !userId.isBlank()) {
+                    String title = root.has("title") ? root.get("title").asText() : "Dhondoo Notification";
+                    String message = root.has("message") ? root.get("message").asText() : "";
+                    String targetId = root.has("targetId") ? root.get("targetId").asText() : null;
+                    String targetType = root.has("targetType") ? root.get("targetType").asText() : null;
+                    String imageUrl = root.has("imageUrl") ? root.get("imageUrl").asText() : null;
+                    String deepLink = root.has("deepLink") ? root.get("deepLink").asText() : null;
+                    String typeStr = root.has("type") ? root.get("type").asText() : "SYSTEM";
+                    NotificationType type = NotificationType.SYSTEM;
+                    try {
+                        type = NotificationType.valueOf(typeStr.toUpperCase());
+                    } catch (Exception ignored) {
+                    }
+                    boolean sendPush = !root.has("sendPush") || root.get("sendPush").asBoolean(true);
+
+                    NotificationRequest request = NotificationRequest.builder()
+                            .userId(userId)
+                            .title(title)
+                            .message(message)
+                            .imageUrl(imageUrl)
+                            .targetId(targetId)
+                            .targetType(targetType)
+                            .type(type)
+                            .sendPush(sendPush)
+                            .deepLink(deepLink)
+                            .build();
+
+                    notificationService.createNotification(request);
+                }
+            } catch (Exception e) {
+                log.warn("Failed to parse string notification event: {}", e.getMessage());
+            }
         }
     }
 }
