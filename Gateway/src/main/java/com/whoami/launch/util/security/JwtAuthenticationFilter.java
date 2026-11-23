@@ -54,9 +54,17 @@ public class JwtAuthenticationFilter implements WebFilter, Ordered {
         // ====================================
         if (
                 // --------------------------------
+                // WEBSOCKET / CHAT STOMP HANDSHAKE
+                // --------------------------------
+                path.equals("/ws")
+                || path.startsWith("/ws/")
+                || path.equals("/ws-sockjs")
+                || path.startsWith("/ws-sockjs/")
+
+                // --------------------------------
                 // ACTUATOR / KUBERNETES HEALTH
                 // --------------------------------
-                path.startsWith("/actuator/")
+                || path.startsWith("/actuator/")
 
                 // --------------------------------
                 // AUTH APIs
