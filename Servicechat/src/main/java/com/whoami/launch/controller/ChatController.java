@@ -37,8 +37,13 @@ public class ChatController {
             dto.setSenderId(principal.getName());
         }
         if (dto.getReceiverId() != null) {
-            // Broadcast typing status instantly to receiver
-            messagingTemplate.convertAndSend("/topic/typing/" + dto.getReceiverId(), dto);
+            String rId = dto.getReceiverId();
+            messagingTemplate.convertAndSend("/topic/typing/" + rId, dto);
+            if (rId.startsWith("USER_")) {
+                messagingTemplate.convertAndSend("/topic/typing/" + rId.substring(5), dto);
+            } else {
+                messagingTemplate.convertAndSend("/topic/typing/USER_" + rId, dto);
+            }
         }
     }
     
@@ -51,27 +56,44 @@ public class ChatController {
             dto.setSenderId(principal.getName());
         }
 
-        MessageStatus finalStatus =
-                messageService.updateStatus(
-                        dto.getMessageId(),
-                        dto.getStatus()
-                );
+        if (dto.getMessageId() != null && dto.getStatus() != null) {
+            try {
+                MessageStatus finalStatus =
+                        messageService.updateStatus(
+                                dto.getMessageId(),
+                                dto.getStatus()
+                        );
+                dto.setStatus(finalStatus);
+            } catch (Exception e) {
+                System.err.println("⚠️ Could not update message status in DB: " + e.getMessage());
+            }
+        }
 
-        dto.setStatus(finalStatus);
-
-        System.out.println(
-                "Broadcasting status => "
-                        + dto.getMessageId()
-                        + " : "
-                        + finalStatus
-                        + " to "
-                        + dto.getReceiverId());
-
-        messagingTemplate.convertAndSend(
-                "/topic/status/" + dto.getReceiverId(),
-                dto
-        );
+        if (dto.getReceiverId() != null) {
+            String rId = dto.getReceiverId();
+            messagingTemplate.convertAndSend("/topic/status/" + rId, dto);
+            if (rId.startsWith("USER_")) {
+                messagingTemplate.convertAndSend("/topic/status/" + rId.substring(5), dto);
+            } else {
+                messagingTemplate.convertAndSend("/topic/status/USER_" + rId, dto);
+            }
+        }
     }
-    
-    
+
+    @MessageMapping("/presence")
+    public void handlePresence(@Payload java.util.Map<String, Object> payload, Principal principal) {
+        Object receiverId = payload.get("receiverId");
+        if (receiverId != null) {
+            String rId = receiverId.toString();
+            messagingTemplate.convertAndSend("/topic/presence/" + rId, payload);
+            messagingTemplate.convertAndSend("/topic/status/" + rId, payload);
+            if (rId.startsWith("USER_")) {
+                messagingTemplate.convertAndSend("/topic/presence/" + rId.substring(5), payload);
+                messagingTemplate.convertAndSend("/topic/status/" + rId.substring(5), payload);
+            } else {
+                messagingTemplate.convertAndSend("/topic/presence/USER_" + rId, payload);
+                messagingTemplate.convertAndSend("/topic/status/USER_" + rId, payload);
+            }
+        }
+    }
 }

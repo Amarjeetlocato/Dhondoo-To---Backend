@@ -97,8 +97,18 @@ public class DeviceTokenServiceImpl
     public List<DeviceToken> getActiveDeviceTokens(
             String userId) {
 
-        return deviceTokenRepository
+        List<DeviceToken> tokens = deviceTokenRepository
                 .findByUserIdAndIsActiveTrue(userId);
+
+        if ((tokens == null || tokens.isEmpty()) && userId != null && !userId.isBlank()) {
+            if (userId.startsWith("USER_")) {
+                tokens = deviceTokenRepository.findByUserIdAndIsActiveTrue(userId.substring(5));
+            } else {
+                tokens = deviceTokenRepository.findByUserIdAndIsActiveTrue("USER_" + userId);
+            }
+        }
+
+        return tokens != null ? tokens : java.util.Collections.emptyList();
     }
 
     @Override

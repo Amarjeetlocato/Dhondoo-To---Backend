@@ -179,11 +179,25 @@ public class MessageServiceImpl implements MessageService {
                 "/topic/messages/"
                         + saved.getReceiverId(),
                 saved);
+        if (saved.getReceiverId() != null) {
+            if (saved.getReceiverId().startsWith("USER_")) {
+                messagingTemplate.convertAndSend("/topic/messages/" + saved.getReceiverId().substring(5), saved);
+            } else {
+                messagingTemplate.convertAndSend("/topic/messages/USER_" + saved.getReceiverId(), saved);
+            }
+        }
 
         messagingTemplate.convertAndSend(
                 "/topic/messages/"
                         + saved.getSenderId(),
                 saved);
+        if (saved.getSenderId() != null) {
+            if (saved.getSenderId().startsWith("USER_")) {
+                messagingTemplate.convertAndSend("/topic/messages/" + saved.getSenderId().substring(5), saved);
+            } else {
+                messagingTemplate.convertAndSend("/topic/messages/USER_" + saved.getSenderId(), saved);
+            }
+        }
 
         return saved;
     }
