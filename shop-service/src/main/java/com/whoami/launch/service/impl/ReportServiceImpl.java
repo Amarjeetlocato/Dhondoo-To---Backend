@@ -12,6 +12,7 @@ import com.whoami.launch.dto.ReportResponse;
 import com.whoami.launch.entity.Report;
 import com.whoami.launch.enums.ReportStatus;
 import com.whoami.launch.enums.ReportTargetType;
+import com.whoami.launch.repository.BusinessRepository;
 import com.whoami.launch.repository.ProductRepository;
 import com.whoami.launch.repository.ReelRepository;
 import com.whoami.launch.repository.ReportRepository;
@@ -28,6 +29,7 @@ public class ReportServiceImpl implements ReportService {
     private final ProductRepository productRepository;
     private final ServiceRepository serviceRepository;
     private final ReelRepository reelRepository;
+    private final BusinessRepository businessRepository;
 
     @Override
     public ReportResponse createReport(
@@ -129,6 +131,19 @@ public class ReportServiceImpl implements ReportService {
                         .orElseThrow(() ->
                                 new RuntimeException(
                                         "Reel not found"));
+                break;
+
+            case SHOP:
+                businessRepository.findByBusinessId(targetId)
+                        .or(() -> businessRepository.findByUserId(targetId).stream().findFirst())
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "Shop not found"));
+                break;
+
+            case USER:
+            case COMMENT:
+                // User & Comment reports are accepted directly by targetId
                 break;
 
             default:
