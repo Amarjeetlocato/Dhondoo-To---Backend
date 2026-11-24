@@ -63,6 +63,12 @@ public class BusinessController {
         BusinessAccessState state = null;
         try {
             state = accessStateRepository.findByBusinessId(businessId).orElse(null);
+            if (state == null && (businessId.startsWith("USER_") || businessId.startsWith("user_"))) {
+                List<Business> byUser = businessService.getBusinessesByUserId(businessId);
+                if (byUser != null && !byUser.isEmpty() && byUser.get(0).getBusinessId() != null) {
+                    state = accessStateRepository.findByBusinessId(byUser.get(0).getBusinessId()).orElse(null);
+                }
+            }
         } catch (Exception ignored) {
         }
 

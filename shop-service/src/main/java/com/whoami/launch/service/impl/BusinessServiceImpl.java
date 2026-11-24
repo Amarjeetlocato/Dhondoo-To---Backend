@@ -294,7 +294,18 @@ public class BusinessServiceImpl implements BusinessService {
 
     @Override
     public Optional<Business> getBusinessById(String businessId) {
-        return businessRepository.findByBusinessId(businessId);
+        if (businessId == null || businessId.isBlank()) {
+            return Optional.empty();
+        }
+        Optional<Business> business = businessRepository.findByBusinessId(businessId);
+        if (business.isEmpty() && (businessId.startsWith("USER_") || businessId.startsWith("user_") || !businessId.startsWith("BUSINESS_"))) {
+            // Fallback: check if the identifier passed is a userId
+            List<Business> byUser = businessRepository.findByUserId(businessId);
+            if (byUser != null && !byUser.isEmpty()) {
+                return Optional.of(byUser.get(0));
+            }
+        }
+        return business;
     }
 
     @Override
