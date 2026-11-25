@@ -16,12 +16,7 @@ public class DeliveryGatewayFactory {
             return getDefaultGateway();
         }
 
-        String normalizedName = partnerName.toUpperCase();
-        if (normalizedName.startsWith("UBER")) {
-            normalizedName = "UBER";
-        }
-
-        final String targetName = normalizedName;
+        final String targetName = partnerName.trim().toUpperCase();
 
         return clients.stream()
                 .filter(client -> client.getPartnerName().equalsIgnoreCase(targetName))

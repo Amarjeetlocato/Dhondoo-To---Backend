@@ -46,7 +46,6 @@ public class OrderServiceImpl implements OrderService {
     private final OrderItemRepository orderItemRepository;
     private final OrderKafkaProducer orderKafkaProducer;
     private final DeliveryGatewayFactory deliveryGatewayFactory;
-    private final com.whoami.launch.order.delivery.UberDeliveryGatewayClient uberDeliveryGatewayClient;
 
     @Override
     @Transactional
@@ -742,17 +741,6 @@ public class OrderServiceImpl implements OrderService {
         double customerLat = request.getCustomerLat() != null ? request.getCustomerLat() : 28.6273;
         double customerLng = request.getCustomerLng() != null ? request.getCustomerLng() : 77.3725;
 
-        // Try direct live call to production Uber Direct Delivery Estimates API
-        try {
-            com.whoami.launch.order.orders.dto.DeliveryEstimateResponse realUberEstimate =
-                    uberDeliveryGatewayClient.getUberDeliveryEstimate(request, storeLat, storeLng);
-            if (realUberEstimate != null) {
-                return realUberEstimate;
-            }
-        } catch (Exception e) {
-            log.warn("Production Uber Direct Delivery Estimate call encountered exception: {}", e.getMessage());
-        }
-
         // Calculate Haversine distance in KM
         double earthRadius = 6371; // km
         double dLat = Math.toRadians(customerLat - storeLat);
@@ -769,12 +757,12 @@ public class OrderServiceImpl implements OrderService {
         BigDecimal fee = BigDecimal.valueOf(Math.round((35.0 + (distanceKm * 10.0)) * 100.0) / 100.0);
         int etaMin = 15 + (int)(distanceKm * 2);
         int etaMax = 25 + (int)(distanceKm * 2);
-        String etaStr = etaMin + "-" + etaMax + " mins (Uber Direct)";
+        String etaStr = etaMin + "-" + etaMax + " mins";
 
         return com.whoami.launch.order.orders.dto.DeliveryEstimateResponse.builder()
                 .deliveryFee(fee)
                 .estimatedTime(etaStr)
-                .deliveryPartner("UBER")
+                .deliveryPartner("CUSTOM_WEBSITE")
                 .distanceKm(distanceKm)
                 .build();
     }
