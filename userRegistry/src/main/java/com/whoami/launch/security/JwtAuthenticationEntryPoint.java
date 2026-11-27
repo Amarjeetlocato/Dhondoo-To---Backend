@@ -29,7 +29,7 @@ public class JwtAuthenticationEntryPoint
                 """
                 {
                     "success": false,
-                    "message": "Unauthosadfasdfasfdrized access"
+                    "message": "Unauthorized access"
                 }
                 """
         );
