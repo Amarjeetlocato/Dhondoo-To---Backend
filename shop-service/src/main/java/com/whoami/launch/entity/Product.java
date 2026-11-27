@@ -71,6 +71,8 @@ public class Product {
     )
     private String productName;
     
+    @JsonProperty("productImages")
+    @JsonAlias({"images", "productImages", "imageUrls"})
     @ElementCollection
     @CollectionTable(
             name = "product_images",
@@ -103,6 +105,29 @@ public class Product {
     private ProductVisibility visibility = ProductVisibility.PUBLIC;
 
     private String badges;
+
+    @JsonProperty("category")
+    private String category;
+
+    @JsonProperty("imageUrl")
+    public String getImageUrl() {
+        if (productImages != null && !productImages.isEmpty()) {
+            return productImages.get(0);
+        }
+        return null;
+    }
+
+    @JsonProperty("imageUrl")
+    public void setImageUrl(String imageUrl) {
+        if (imageUrl != null && !imageUrl.isBlank()) {
+            if (this.productImages == null) {
+                this.productImages = new java.util.ArrayList<>();
+            }
+            if (!this.productImages.contains(imageUrl)) {
+                this.productImages.add(0, imageUrl);
+            }
+        }
+    }
 
     @PrePersist
     protected void prePersist() {

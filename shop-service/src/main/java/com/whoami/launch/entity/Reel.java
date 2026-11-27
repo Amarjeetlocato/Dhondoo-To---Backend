@@ -34,8 +34,12 @@ public class Reel {
     @Column(nullable = false, length = 30)
     private String businessId;
 
+    @JsonProperty("reelVideo")
+    @JsonAlias({"videoUrl", "reelVideo", "video"})
     private String reelVideo;
 
+    @JsonProperty("reelThumbnail")
+    @JsonAlias({"thumbnailUrl", "reelThumbnail", "thumbnail", "imageUrl"})
     private String reelThumbnail;
 
     private String reelThumbnailPublicId;
@@ -43,9 +47,45 @@ public class Reel {
     private String reelVideoPublicId;
 
     @JsonProperty("reelDescription")
-    @JsonAlias({"description", "reelDescription", "caption"})
+    @JsonAlias({"description", "reelDescription", "caption", "title"})
     @Column(columnDefinition = "TEXT")
     private String reelDescription;
+
+    @JsonProperty("videoUrl")
+    public String getVideoUrl() {
+        return reelVideo;
+    }
+
+    @JsonProperty("videoUrl")
+    public void setVideoUrl(String videoUrl) {
+        if (videoUrl != null && !videoUrl.isBlank()) {
+            this.reelVideo = videoUrl;
+        }
+    }
+
+    @JsonProperty("thumbnailUrl")
+    public String getThumbnailUrl() {
+        return reelThumbnail;
+    }
+
+    @JsonProperty("thumbnailUrl")
+    public void setThumbnailUrl(String thumbnailUrl) {
+        if (thumbnailUrl != null && !thumbnailUrl.isBlank()) {
+            this.reelThumbnail = thumbnailUrl;
+        }
+    }
+
+    @JsonProperty("title")
+    public String getTitle() {
+        return reelDescription;
+    }
+
+    @JsonProperty("title")
+    public void setTitle(String title) {
+        if (title != null && !title.isBlank() && (this.reelDescription == null || this.reelDescription.isBlank())) {
+            this.reelDescription = title;
+        }
+    }
 
     @Column(columnDefinition = "TEXT")
     private String reelReviews;

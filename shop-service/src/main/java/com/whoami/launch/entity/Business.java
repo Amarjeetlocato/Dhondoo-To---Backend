@@ -3,7 +3,9 @@ package com.whoami.launch.entity;
 import java.time.LocalTime;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.locato.enums.BusinessStatus;
 import com.locato.enums.BusinessType;
 
@@ -33,6 +35,8 @@ public class Business {
      * Public business identity.
      * Example: BUSINESS_A7K92M4X
      */
+    @JsonProperty("businessId")
+    @JsonAlias({"shopId", "businessId", "id"})
     @Column(
             unique = true,
             nullable = false,
@@ -55,6 +59,8 @@ public class Business {
     /**
      * Business name.
      */
+    @JsonProperty("businessName")
+    @JsonAlias({"shopName", "businessName", "name"})
     @Column(
             nullable = false,
             length = 150
@@ -81,6 +87,8 @@ public class Business {
     /**
      * Business contact number.
      */
+    @JsonProperty("mobileNumber")
+    @JsonAlias({"phone", "mobileNumber", "contactNumber"})
     @Column(
             nullable = false,
             unique = true,

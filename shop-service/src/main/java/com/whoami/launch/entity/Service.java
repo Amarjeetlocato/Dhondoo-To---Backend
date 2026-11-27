@@ -39,10 +39,14 @@ public class Service {
     @Column(nullable = false)
     private String serviceName;
 
+    @JsonProperty("thumbnailUrl")
+    @JsonAlias({"thumbnailUrl", "imageUrl", "thumbnail"})
     private String thumbnailUrl;
 
     private String thumbnailPublicId;
 
+    @JsonProperty("promoVideoUrl")
+    @JsonAlias({"videoUrl", "promoVideoUrl", "video"})
     private String promoVideoUrl;
 
     private String videoPublicId;
@@ -63,6 +67,33 @@ public class Service {
     private String visibility;
 
     private String badges;
+
+    @JsonProperty("category")
+    private String category;
+
+    @JsonProperty("videoUrl")
+    public String getVideoUrl() {
+        return promoVideoUrl;
+    }
+
+    @JsonProperty("videoUrl")
+    public void setVideoUrl(String videoUrl) {
+        if (videoUrl != null && !videoUrl.isBlank()) {
+            this.promoVideoUrl = videoUrl;
+        }
+    }
+
+    @JsonProperty("imageUrl")
+    public String getImageUrl() {
+        return thumbnailUrl;
+    }
+
+    @JsonProperty("imageUrl")
+    public void setImageUrl(String imageUrl) {
+        if (imageUrl != null && !imageUrl.isBlank()) {
+            this.thumbnailUrl = imageUrl;
+        }
+    }
 
     @PrePersist
     protected void prePersist() {
