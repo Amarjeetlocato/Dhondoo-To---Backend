@@ -33,4 +33,6 @@ public interface AuthService {
     );
 
     JwtResponse refreshToken(String refreshToken);
+
+    JwtResponse googleLogin(com.whoami.launch.dto.GoogleLoginRequest request);
 }

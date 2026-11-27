@@ -71,6 +71,7 @@ public class JwtAuthenticationFilter implements WebFilter, Ordered {
                 // --------------------------------
                 || path.equals("/api/auth/login")
                 || path.equals("/api/auth/register")
+                || path.equals("/api/auth/google")
                 || path.equals("/api/auth/verify-otp")
                 || path.equals("/api/auth/forgot-password")
                 || path.equals("/api/auth/update-password")

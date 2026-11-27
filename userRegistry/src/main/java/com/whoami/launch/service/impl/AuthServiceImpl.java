@@ -578,5 +578,74 @@ public class AuthServiceImpl implements AuthService {
                 .email(user.getEmail())
                 .build();
     }
+
+    @Override
+    public JwtResponse googleLogin(com.whoami.launch.dto.GoogleLoginRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+        logger.info("Google login request received for email: {}", email);
+
+        java.util.Optional<User> existingUserOpt = userRepository.findByEmail(email);
+        User user;
+
+        if (existingUserOpt.isPresent()) {
+            user = existingUserOpt.get();
+
+            if (user.isDeleted()) {
+                throw new BadCredentialsException("Account is deleted");
+            }
+
+            // Google OAuth guarantees verified email; auto-verify if not already verified
+            if (!user.isVerified()) {
+                user.setVerified(true);
+                user.setOtp(null);
+                user.setOtpExpiry(null);
+                user.setOtpAttempts(0);
+                user.setOtpBlockedUntil(null);
+            }
+
+            if ((user.getFullName() == null || user.getFullName().trim().isEmpty()) && request.getFullName() != null) {
+                user.setFullName(request.getFullName().trim());
+            }
+
+            user = userRepository.save(user);
+            logger.info("Existing user logged in via Google: {}", user.getUserId());
+        } else {
+            // New user registration via Google
+            user = new User();
+            String name = (request.getFullName() != null && !request.getFullName().trim().isEmpty())
+                    ? request.getFullName().trim()
+                    : (email.contains("@") ? email.split("@")[0] : "Google User");
+
+            user.setFullName(name);
+            user.setEmail(email);
+            // Secure random password for OAuth user
+            user.setPassword(passwordEncoder.encode(java.util.UUID.randomUUID().toString()));
+            user.setVerified(true);
+
+            user = userRepository.save(user);
+            logger.info("New user created via Google: {}", user.getUserId());
+
+            try {
+                emailService.sendWelcomeEmail(user.getEmail(), user.getFullName());
+            } catch (Exception e) {
+                logger.error("Failed to send welcome email for Google user: {}", e.getMessage());
+            }
+
+            // Publish events across microservices
+            publishUserCreatedEvent(user);
+            publishCustomerProfileCreatedEvent(user);
+            publishLocationCreatedEvent(user);
+        }
+
+        String accessToken = jwtHelper.generateToken(user.getUserId(), user.getEmail());
+        String refreshToken = jwtHelper.generateRefreshToken(user.getUserId(), user.getEmail());
+
+        return JwtResponse.builder()
+                .jwtToken(accessToken)
+                .refreshToken(refreshToken)
+                .userId(user.getUserId())
+                .email(user.getEmail())
+                .build();
+    }
 }
 

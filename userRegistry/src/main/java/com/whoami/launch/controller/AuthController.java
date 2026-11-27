@@ -164,6 +164,29 @@ public class AuthController {
         );
     }
 
+    // ================= GOOGLE AUTH =================
+
+    @PostMapping("/google")
+    public ResponseEntity<ApiResponse<JwtResponse>> googleAuth(
+            @Valid @RequestBody com.whoami.launch.dto.GoogleLoginRequest request) {
+
+        logger.info(
+                "Google auth request received for email: {}",
+                request.getEmail()
+        );
+
+        JwtResponse jwtResponse =
+                authService.googleLogin(request);
+
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "Google login successful",
+                        jwtResponse
+                )
+        );
+    }
+
     // ================= REGISTER =================
 
     @PostMapping("/register")
