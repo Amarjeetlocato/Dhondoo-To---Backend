@@ -44,15 +44,19 @@ public class ServiceServiceImpl implements ServiceService {
     @Override
     public Service createService(Service service) {
         if (service == null) {
-            service = new Service();
+            throw new IllegalArgumentException("Service payload must not be null");
         }
 
-        if (service.getServiceName() == null || service.getServiceName().isBlank()) {
-            service.setServiceName("New Service " + (System.currentTimeMillis() % 1000));
+        if (service.getBusinessId() == null || service.getBusinessId().isBlank()) {
+            throw new IllegalArgumentException("Business ID / Shop ID is strictly required to create a service");
         }
 
-        if (service.getPrice() == null) {
-            service.setPrice(0.0);
+        if (service.getName() == null || service.getName().trim().length() < 2) {
+            throw new IllegalArgumentException("Service name is required and must be at least 2 characters");
+        }
+
+        if (service.getPrice() == null || service.getPrice() < 0) {
+            throw new IllegalArgumentException("Valid service price is required");
         }
 
         if (service.getBusinessId() != null && !service.getBusinessId().isBlank()) {
@@ -61,19 +65,6 @@ public class ServiceServiceImpl implements ServiceService {
                     service.getBusinessId(),
                     BusinessCapability.SERVICE,
                     currentServiceCount);
-        }
-
-        try {
-            if (service.getThumbnailPublicId() != null) {
-                mediaValidationService.validateThumbnail(
-                        service.getThumbnailPublicId());
-            }
-
-            if (service.getVideoPublicId() != null) {
-                mediaValidationService.validateVideo(
-                        service.getVideoPublicId());
-            }
-        } catch (Exception ignored) {
         }
 
         Service savedService = serviceRepository.save(service);
@@ -85,9 +76,9 @@ public class ServiceServiceImpl implements ServiceService {
                                 serviceEventProducer.publishServiceCreated(
                                         ServiceCreatedEvent.builder()
                                                 .serviceId(savedService.getServiceId())
-                                                .serviceName(savedService.getServiceName())
+                                                .serviceName(savedService.getName())
                                                 .serviceThumbnail(savedService.getThumbnailUrl())
-                                                .serviceDescription(savedService.getServiceDescription())
+                                                .serviceDescription(savedService.getDescription())
                                                 .price(savedService.getPrice())
                                                 .businessId(business.getBusinessId())
                                                 .businessName(business.getBusinessName())
@@ -155,14 +146,14 @@ public class ServiceServiceImpl implements ServiceService {
 
         if (!isSubscriptionActive) {
             boolean attemptingRestrictedChanges =
-                    (serviceDetails.getServiceName() != null && !serviceDetails.getServiceName().equals(existingService.getServiceName())) ||
-                    (serviceDetails.getServiceDescription() != null && !serviceDetails.getServiceDescription().equals(existingService.getServiceDescription())) ||
+                    (serviceDetails.getName() != null && !serviceDetails.getName().equals(existingService.getName())) ||
+                    (serviceDetails.getDescription() != null && !serviceDetails.getDescription().equals(existingService.getDescription())) ||
                     (serviceDetails.getOrderType() != null && !serviceDetails.getOrderType().equals(existingService.getOrderType())) ||
                     (serviceDetails.getSuggestion() != null && !serviceDetails.getSuggestion().equals(existingService.getSuggestion())) ||
                     (serviceDetails.getVisibility() != null && !serviceDetails.getVisibility().equals(existingService.getVisibility())) ||
                     (serviceDetails.getBadges() != null && !serviceDetails.getBadges().equals(existingService.getBadges())) ||
                     (serviceDetails.getThumbnailUrl() != null && !serviceDetails.getThumbnailUrl().equals(existingService.getThumbnailUrl())) ||
-                    (serviceDetails.getPromoVideoUrl() != null && !serviceDetails.getPromoVideoUrl().equals(existingService.getPromoVideoUrl()));
+                    (serviceDetails.getVideoUrl() != null && !serviceDetails.getVideoUrl().equals(existingService.getVideoUrl()));
 
             if (attemptingRestrictedChanges) {
                 throw new IllegalStateException(
@@ -173,16 +164,14 @@ public class ServiceServiceImpl implements ServiceService {
 
         List<String> changes = new ArrayList<>();
 
-        if (serviceDetails.getServiceName() != null) {
-            existingService.setServiceName(
-                    serviceDetails.getServiceName());
-            changes.add("serviceName");
+        if (serviceDetails.getName() != null) {
+            existingService.setName(serviceDetails.getName());
+            changes.add("name");
         }
 
-        if (serviceDetails.getServiceDescription() != null) {
-            existingService.setServiceDescription(
-                    serviceDetails.getServiceDescription());
-            changes.add("serviceDescription");
+        if (serviceDetails.getDescription() != null) {
+            existingService.setDescription(serviceDetails.getDescription());
+            changes.add("description");
         }
 
         if (serviceDetails.getPrice() != null) {
@@ -215,46 +204,14 @@ public class ServiceServiceImpl implements ServiceService {
             changes.add("badges");
         }
 
-        // Validate and update thumbnail
-        if (serviceDetails.getThumbnailUrl() != null
-                && serviceDetails.getThumbnailPublicId() != null) {
-
-            try {
-                mediaValidationService.validateThumbnail(
-                        serviceDetails.getThumbnailPublicId());
-            } catch (Exception e) {
-                throw new MediaValidationException(
-                        "Thumbnail validation failed: " + e.getMessage());
-            }
-
-            existingService.setThumbnailUrl(
-                    serviceDetails.getThumbnailUrl());
-
-            existingService.setThumbnailPublicId(
-                    serviceDetails.getThumbnailPublicId());
-
+        if (serviceDetails.getThumbnailUrl() != null) {
+            existingService.setThumbnailUrl(serviceDetails.getThumbnailUrl());
             changes.add("thumbnail");
         }
 
-        // Validate and update promotional video
-        if (serviceDetails.getPromoVideoUrl() != null
-                && serviceDetails.getVideoPublicId() != null) {
-
-            try {
-                mediaValidationService.validateVideo(
-                        serviceDetails.getVideoPublicId());
-            } catch (Exception e) {
-                throw new MediaValidationException(
-                        "Video validation failed: " + e.getMessage());
-            }
-
-            existingService.setPromoVideoUrl(
-                    serviceDetails.getPromoVideoUrl());
-
-            existingService.setVideoPublicId(
-                    serviceDetails.getVideoPublicId());
-
-            changes.add("promoVideo");
+        if (serviceDetails.getVideoUrl() != null) {
+            existingService.setVideoUrl(serviceDetails.getVideoUrl());
+            changes.add("video");
         }
 
         Service updatedService =
@@ -265,11 +222,11 @@ public class ServiceServiceImpl implements ServiceService {
             serviceEventProducer.publishServiceUpdated(
                     ServiceUpdatedEvent.builder()
                             .serviceId(updatedService.getServiceId())
-                            .serviceName(updatedService.getServiceName())
+                            .serviceName(updatedService.getName())
                             .serviceThumbnail(
                                     updatedService.getThumbnailUrl())
                             .serviceDescription(
-                                    updatedService.getServiceDescription())
+                                    updatedService.getDescription())
                             .price(updatedService.getPrice())
                             .businessId(business.getBusinessId())
                             .businessName(business.getBusinessName())

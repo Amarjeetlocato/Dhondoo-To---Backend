@@ -50,35 +50,35 @@ public class BusinessServiceImpl implements BusinessService {
     @Transactional
     public Business createBusiness(Business business) {
         if (business == null) {
-            business = new Business();
-        }
-
-        if (business.getBusinessName() == null || business.getBusinessName().isBlank()) {
-            business.setBusinessName("Dhondoo Shop " + (System.currentTimeMillis() % 10000));
+            throw new IllegalArgumentException("Business payload must not be null");
         }
 
         if (business.getUserId() == null || business.getUserId().isBlank()) {
-            business.setUserId("USER_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase());
+            throw new IllegalArgumentException("User ID is strictly required to create a business");
+        }
+
+        if (business.getBusinessName() == null || business.getBusinessName().trim().length() < 3) {
+            throw new IllegalArgumentException("Business name is required and must be at least 3 characters");
+        }
+
+        if (business.getMobileNumber() == null || !business.getMobileNumber().matches("^[0-9]{10}$")) {
+            throw new IllegalArgumentException("Valid 10-digit mobile number is strictly required");
         }
 
         if (business.getBusinessType() == null) {
             business.setBusinessType(com.locato.enums.BusinessType.RETAIL);
         }
 
-        if (business.getMobileNumber() == null || business.getMobileNumber().isBlank()) {
-            business.setMobileNumber("91" + (System.currentTimeMillis() % 1000000000L));
+        if (business.getAddress() == null || business.getAddress().trim().isEmpty()) {
+            throw new IllegalArgumentException("Physical address is strictly required");
         }
 
-        if (business.getAddress() == null || business.getAddress().isBlank()) {
-            business.setAddress("India");
+        if (business.getLatitude() == null || business.getLongitude() == null) {
+            throw new IllegalArgumentException("Physical GPS coordinates (Latitude & Longitude) are strictly required");
         }
 
-        if (business.getLatitude() == null) {
-            business.setLatitude(28.6139);
-        }
-
-        if (business.getLongitude() == null) {
-            business.setLongitude(77.2090);
+        if (business.getLatitude() == 0.0 && business.getLongitude() == 0.0) {
+            throw new IllegalArgumentException("Physical GPS cannot be 0.0, 0.0");
         }
 
         if (business.getBusinessStatus() == null) {
@@ -97,13 +97,13 @@ public class BusinessServiceImpl implements BusinessService {
             business.setAutoMode(false);
         }
 
-        if (business.getBusinessId() == null) {
+        if (business.getBusinessId() == null || business.getBusinessId().isBlank()) {
             business.setBusinessId("BUSINESS_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
         }
 
         Optional<Business> existingByMobile = businessRepository.findByMobileNumber(business.getMobileNumber());
         if (existingByMobile.isPresent()) {
-            business.setMobileNumber(business.getMobileNumber() + "_" + (System.currentTimeMillis() % 1000));
+            throw new IllegalArgumentException("A business with mobile number " + business.getMobileNumber() + " already exists");
         }
 
         String slug = business.getSlug();

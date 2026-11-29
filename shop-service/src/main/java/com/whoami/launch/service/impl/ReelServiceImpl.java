@@ -41,7 +41,15 @@ public class ReelServiceImpl implements ReelService {
     @Transactional
     public Reel createReel(Reel reel) {
         if (reel == null) {
-            reel = new Reel();
+            throw new IllegalArgumentException("Reel payload must not be null");
+        }
+
+        if (reel.getBusinessId() == null || reel.getBusinessId().isBlank()) {
+            throw new IllegalArgumentException("Business ID / Shop ID is strictly required to create a reel");
+        }
+
+        if (reel.getReelVideo() == null || reel.getReelVideo().isBlank()) {
+            throw new IllegalArgumentException("Valid video URL is strictly required for reel creation");
         }
 
         if (reel.getBusinessId() != null && !reel.getBusinessId().isBlank()) {
@@ -126,9 +134,9 @@ public class ReelServiceImpl implements ReelService {
             changes.append("reelReviews,");
         }
 
-        if (reelDetails.getReelRatings() != null) {
-            existingReel.setReelRatings(reelDetails.getReelRatings());
-            changes.append("reelRatings,");
+        if (reelDetails.getRatings() != null) {
+            existingReel.setRatings(reelDetails.getRatings());
+            changes.append("ratings,");
         }
 
         Reel savedReel = reelRepository.save(existingReel);

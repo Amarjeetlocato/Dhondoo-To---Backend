@@ -1,10 +1,6 @@
 package com.whoami.launch.entity;
 
 import java.util.UUID;
-
-import com.fasterxml.jackson.annotation.JsonAlias;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -21,89 +17,49 @@ public class Service {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(
-            unique = true,
-            nullable = false,
-            updatable = false,
-            length = 30
-    )
+    @Column(unique = true, nullable = false, updatable = false, length = 30)
     private String serviceId;
 
-    @JsonProperty("businessId")
-    @JsonAlias({"shopId", "businessId"})
     @Column(nullable = false, length = 30)
     private String businessId;
 
-    @JsonProperty("serviceName")
-    @JsonAlias({"name", "serviceName", "title"})
-    @Column(nullable = false)
-    private String serviceName;
+    @Column(nullable = false, length = 150)
+    private String name;
 
-    @JsonProperty("thumbnailUrl")
-    @JsonAlias({"thumbnailUrl", "imageUrl", "thumbnail"})
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String thumbnailUrl;
 
-    private String thumbnailPublicId;
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String videoUrl;
 
-    @JsonProperty("promoVideoUrl")
-    @JsonAlias({"videoUrl", "promoVideoUrl", "video"})
-    private String promoVideoUrl;
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String description;
 
-    private String videoPublicId;
-
-    @JsonProperty("serviceDescription")
-    @JsonAlias({"description", "serviceDescription"})
-    @Column(columnDefinition = "TEXT")
-    private String serviceDescription;
-
+    @Column(nullable = false)
     private Double price;
 
+    @Column(nullable = false)
     private String duration;
 
+    @Column(nullable = false)
     private String orderType;
 
+    @Column(nullable = false)
     private String suggestion;
 
+    @Column(nullable = false)
     private String visibility;
 
+    @Column(nullable = false)
     private String badges;
 
-    @JsonProperty("category")
+    @Column(nullable = false)
     private String category;
-
-    @JsonProperty("videoUrl")
-    public String getVideoUrl() {
-        return promoVideoUrl;
-    }
-
-    @JsonProperty("videoUrl")
-    public void setVideoUrl(String videoUrl) {
-        if (videoUrl != null && !videoUrl.isBlank()) {
-            this.promoVideoUrl = videoUrl;
-        }
-    }
-
-    @JsonProperty("imageUrl")
-    public String getImageUrl() {
-        return thumbnailUrl;
-    }
-
-    @JsonProperty("imageUrl")
-    public void setImageUrl(String imageUrl) {
-        if (imageUrl != null && !imageUrl.isBlank()) {
-            this.thumbnailUrl = imageUrl;
-        }
-    }
 
     @PrePersist
     protected void prePersist() {
         if (serviceId == null) {
-            serviceId = "SERVICE_" +
-                    UUID.randomUUID()
-                            .toString()
-                            .replace("-", "")
-                            .substring(0, 12)
-                            .toUpperCase();
+            serviceId = "SERVICE_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
         }
     }
 }

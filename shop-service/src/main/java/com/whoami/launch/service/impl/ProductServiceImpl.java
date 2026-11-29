@@ -44,15 +44,19 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public Product createProduct(Product product) {
         if (product == null) {
-            product = new Product();
+            throw new IllegalArgumentException("Product payload must not be null");
         }
 
-        if (product.getProductName() == null || product.getProductName().isBlank()) {
-            product.setProductName("New Product " + (System.currentTimeMillis() % 1000));
+        if (product.getBusinessId() == null || product.getBusinessId().isBlank()) {
+            throw new IllegalArgumentException("Business ID / Shop ID is strictly required to create a product");
         }
 
-        if (product.getProductPrice() == null) {
-            product.setProductPrice(0.0);
+        if (product.getProductName() == null || product.getProductName().trim().length() < 2) {
+            throw new IllegalArgumentException("Product name is required and must be at least 2 characters");
+        }
+
+        if (product.getProductPrice() == null || product.getProductPrice() < 0) {
+            throw new IllegalArgumentException("Valid product price is required");
         }
 
         if (product.getStockStatus() == null) {

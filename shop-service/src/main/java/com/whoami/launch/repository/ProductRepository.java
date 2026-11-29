@@ -16,9 +16,15 @@ import java.util.Optional;
 public interface ProductRepository
         extends JpaRepository<Product, Long> {
 
-    List<Product> findByProductName(String productName);
+    @Query("SELECT p FROM Product p WHERE p.name = :productName")
+    List<Product> findByProductName(@org.springframework.data.repository.query.Param("productName") String productName);
 
-    List<Product> findByProductNameContaining(String productName);
+    @Query("SELECT p FROM Product p WHERE LOWER(p.name) LIKE LOWER(CONCAT('%', :productName, '%'))")
+    List<Product> findByProductNameContaining(@org.springframework.data.repository.query.Param("productName") String productName);
+
+    List<Product> findByName(String name);
+
+    List<Product> findByNameContaining(String name);
 
     List<Product> findByBusinessId(String businessId);
 
@@ -43,7 +49,10 @@ public interface ProductRepository
 
     long countByBusinessId(String businessId);
 
-    List<Product> findByStockStatus(StockStatus stockStatus);
+    @Query("SELECT p FROM Product p WHERE p.stock = :stockStatus")
+    List<Product> findByStockStatus(@org.springframework.data.repository.query.Param("stockStatus") StockStatus stockStatus);
+
+    List<Product> findByStock(StockStatus stock);
 
     Page<Product> findByBusinessId(
             String businessId,

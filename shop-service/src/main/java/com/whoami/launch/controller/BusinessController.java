@@ -1,6 +1,7 @@
 package com.whoami.launch.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.http.ResponseEntity;
@@ -18,15 +19,14 @@ import org.springframework.web.bind.annotation.RestController;
 import com.whoami.launch.dto.ApiResponse;
 import com.whoami.launch.dto.BusinessResponseDTO;
 import com.whoami.launch.dto.BusinessStatusUpdateRequest;
-import com.whoami.launch.dto.BusinessSummaryDTO;
-import com.whoami.launch.dto.FollowBusinessResponse;
-import com.whoami.launch.dto.ReviewResponse;
+import com.whoami.launch.dto.CreateBusinessRequestDTO;
+import com.whoami.launch.dto.UpdateBusinessRequestDTO;
 import com.whoami.launch.entity.Business;
 import com.whoami.launch.entity.BusinessAccessState;
-import com.whoami.launch.exception.ResourceNotFoundException;
 import com.whoami.launch.repository.BusinessAccessStateRepository;
 import com.whoami.launch.service.BusinessService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -37,30 +37,30 @@ public class BusinessController {
     private final BusinessService businessService;
     private final BusinessAccessStateRepository accessStateRepository;
 
+    /**
+     * 1. GET ALL BUSINESSES
+     */
     @GetMapping
     public ResponseEntity<List<Business>> getAllBusinesses() {
-
-        return ResponseEntity.ok(
-                businessService.getAllBusinesses());
+        return ResponseEntity.ok(businessService.getAllBusinesses());
     }
 
+    /**
+     * 2. GET BUSINESS BY ID
+     */
     @GetMapping("/{businessId}")
-    public ResponseEntity<Business> getBusinessById(
-            @PathVariable String businessId) {
-
-        Optional<Business> business =
-                businessService.getBusinessById(businessId);
-
+    public ResponseEntity<Business> getBusinessById(@PathVariable String businessId) {
+        Optional<Business> business = businessService.getBusinessById(businessId);
         return business
                 .map(ResponseEntity::ok)
-                .orElseGet(() ->
-                        ResponseEntity.notFound().build());
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    /**
+     * 3. GET ACCESS-STATE
+     */
     @GetMapping("/{businessId}/access-state")
-    public ResponseEntity<BusinessAccessState> getBusinessAccessState(
-            @PathVariable String businessId) {
-
+    public ResponseEntity<BusinessAccessState> getBusinessAccessState(@PathVariable String businessId) {
         BusinessAccessState state = null;
         try {
             state = accessStateRepository.findByBusinessId(businessId).orElse(null);
@@ -84,13 +84,14 @@ public class BusinessController {
         return ResponseEntity.ok(state);
     }
 
+    /**
+     * 4. GET PAYMENT METHODS
+     */
     @GetMapping("/{businessId}/payment-methods")
-    public ResponseEntity<java.util.Map<String, Object>> getPaymentMethods(
-            @PathVariable String businessId) {
-
+    public ResponseEntity<Map<String, Object>> getPaymentMethods(@PathVariable String businessId) {
         return businessService.getBusinessById(businessId)
                 .map(b -> {
-                    java.util.Map<String, Object> res = new java.util.HashMap<>();
+                    Map<String, Object> res = new java.util.HashMap<>();
                     res.put("businessId", b.getBusinessId());
                     res.put("upiId", b.getUpiId());
                     res.put("upiId2", b.getUpiId2());
@@ -102,246 +103,139 @@ public class BusinessController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    /**
+     * 5. GET SEARCH BY NAME
+     */
     @GetMapping("/search/name/{businessName}")
-    public ResponseEntity<Business> getBusinessByName(
-            @PathVariable String businessName) {
-
-        Optional<Business> business =
-                businessService.getBusinessByName(
-                        businessName);
-
+    public ResponseEntity<Business> getBusinessByName(@PathVariable String businessName) {
+        Optional<Business> business = businessService.getBusinessByName(businessName);
         return business
                 .map(ResponseEntity::ok)
-                .orElseGet(() ->
-                        ResponseEntity.notFound().build());
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    /**
+     * 6. GET BUSINESSES BY USER ID
+     */
     @GetMapping("/user/{userId}")
-    public ResponseEntity<List<Business>> getBusinessesByUserId(
-            @PathVariable String userId) {
-
-        return ResponseEntity.ok(
-                businessService.getBusinessesByUserId(userId));
+    public ResponseEntity<List<Business>> getBusinessesByUserId(@PathVariable String userId) {
+        return ResponseEntity.ok(businessService.getBusinessesByUserId(userId));
     }
 
+    /**
+     * 7. GET SEARCH BY QUERY
+     */
     @GetMapping("/search/query")
-    public ResponseEntity<List<Business>> searchBusinesses(
-            @RequestParam String query) {
-
-        return ResponseEntity.ok(
-                businessService.searchBusinesses(query));
+    public ResponseEntity<List<Business>> searchBusinesses(@RequestParam String query) {
+        return ResponseEntity.ok(businessService.searchBusinesses(query));
     }
 
+    /**
+     * 8. CREATE BUSINESS (Uses strictly validated CreateBusinessRequestDTO)
+     */
     @PostMapping
-    public ResponseEntity<Business> createBusiness(
-            @RequestBody Business business) {
+    public ResponseEntity<Business> createBusiness(@Valid @RequestBody CreateBusinessRequestDTO request) {
+        Business business = new Business();
+        business.setUserId(request.getUserId());
+        business.setBusinessName(request.getBusinessName());
+        business.setMobileNumber(request.getMobileNumber());
+        business.setAddress(request.getAddress());
+        business.setVillage(request.getVillage());
+        business.setBlock(request.getBlock());
+        business.setDistrict(request.getDistrict());
+        business.setState(request.getState());
+        business.setCountry(request.getCountry());
+        business.setPincode(request.getPincode());
+        business.setLatitude(request.getLatitude());
+        business.setLongitude(request.getLongitude());
+        business.setBusinessType(request.getBusinessType());
+        if (request.getOpeningTime() != null && !request.getOpeningTime().isBlank()) {
+            business.setOpeningTime(java.time.LocalTime.parse(request.getOpeningTime()));
+        }
+        if (request.getClosingTime() != null && !request.getClosingTime().isBlank()) {
+            business.setClosingTime(java.time.LocalTime.parse(request.getClosingTime()));
+        }
+        business.setAcceptingOrders(request.getAcceptingOrders() != null ? request.getAcceptingOrders() : true);
+        business.setAutoMode(request.getAutoMode() != null ? request.getAutoMode() : false);
+        business.setBannerUrl(request.getBannerUrl());
 
-        Business createdBusiness =
-                businessService.createBusiness(business);
-
+        Business createdBusiness = businessService.createBusiness(business);
         return ResponseEntity.ok(createdBusiness);
     }
 
+    /**
+     * 9. UPDATE BUSINESS (Uses strictly validated UpdateBusinessRequestDTO - without location/address)
+     */
     @RequestMapping(value = "/{businessId}", method = {RequestMethod.PATCH, RequestMethod.PUT})
     public ResponseEntity<Business> updateBusiness(
             @PathVariable String businessId,
-            @RequestBody Business businessDetails) {
+            @Valid @RequestBody UpdateBusinessRequestDTO request) {
 
-        Business updatedBusiness =
-                businessService.updateBusiness(
-                        businessId,
-                        businessDetails);
+        Business businessDetails = new Business();
+        businessDetails.setBusinessName(request.getBusinessName());
+        businessDetails.setMobileNumber(request.getMobileNumber());
+        if (request.getBusinessType() != null) businessDetails.setBusinessType(request.getBusinessType());
+        if (request.getBusinessStatus() != null) businessDetails.setBusinessStatus(request.getBusinessStatus());
+        if (request.getAcceptingOrders() != null) businessDetails.setAcceptingOrders(request.getAcceptingOrders());
+        if (request.getHideProductsWhenClosed() != null) businessDetails.setHideProductsWhenClosed(request.getHideProductsWhenClosed());
+        if (request.getAutoMode() != null) businessDetails.setAutoMode(request.getAutoMode());
+        if (request.getOpeningTime() != null && !request.getOpeningTime().isBlank()) {
+            businessDetails.setOpeningTime(java.time.LocalTime.parse(request.getOpeningTime()));
+        }
+        if (request.getClosingTime() != null && !request.getClosingTime().isBlank()) {
+            businessDetails.setClosingTime(java.time.LocalTime.parse(request.getClosingTime()));
+        }
+        businessDetails.setBannerUrl(request.getBannerUrl());
+        businessDetails.setUpiId(request.getUpiId());
+        businessDetails.setUpiId2(request.getUpiId2());
+        businessDetails.setPaymentQrCode1Url(request.getPaymentQrCode1Url());
+        businessDetails.setPaymentQrCode2Url(request.getPaymentQrCode2Url());
+        businessDetails.setPaymentNotes(request.getPaymentNotes());
+        businessDetails.setSocialLinks(request.getSocialLinks());
 
+        Business updatedBusiness = businessService.updateBusiness(businessId, businessDetails);
         if (updatedBusiness != null) {
             return ResponseEntity.ok(updatedBusiness);
         }
-
         return ResponseEntity.notFound().build();
     }
 
+    /**
+     * 10. DELETE BUSINESS
+     */
     @DeleteMapping("/{businessId}")
-    public ResponseEntity<Void> deleteBusiness(
-            @PathVariable String businessId) {
-
+    public ResponseEntity<Void> deleteBusiness(@PathVariable String businessId) {
         businessService.deleteBusiness(businessId);
-
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * 11. UPDATE BUSINESS STATUS
+     */
     @PatchMapping("/{businessId}/status")
     public ResponseEntity<BusinessResponseDTO> updateBusinessStatus(
             @PathVariable String businessId,
             @RequestBody BusinessStatusUpdateRequest request) {
 
-        Business business =
-                businessService.updateBusinessStatus(
-                        businessId,
-                        request.getBusinessStatus());
-
-        BusinessResponseDTO dto =
-                businessService.toResponseDTO(business);
-
+        Business business = businessService.updateBusinessStatus(businessId, request.getBusinessStatus());
+        BusinessResponseDTO dto = businessService.toResponseDTO(business);
         return ResponseEntity.ok(dto);
     }
 
-    @PostMapping("/{businessId}/follow")
-    public ResponseEntity<ApiResponse<FollowBusinessResponse>> followBusiness(
-            @PathVariable String businessId,
-            @RequestParam String userId) {
-
-        FollowBusinessResponse response =
-                businessService.followBusiness(
-                        businessId,
-                        userId);
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Business followed successfully",
-                        response));
-    }
-
-    @DeleteMapping("/{businessId}/follow")
-    public ResponseEntity<ApiResponse<FollowBusinessResponse>> unfollowBusiness(
-            @PathVariable String businessId,
-            @RequestParam String userId) {
-
-        FollowBusinessResponse response =
-                businessService.unfollowBusiness(
-                        businessId,
-                        userId);
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Business unfollowed successfully",
-                        response));
-    }
-
-    @GetMapping("/{businessId}/follow")
-    public ResponseEntity<ApiResponse<FollowBusinessResponse>> getFollowStatus(
-            @PathVariable String businessId,
-            @RequestParam String userId) {
-
-        FollowBusinessResponse response =
-                businessService.getFollowStatus(
-                        businessId,
-                        userId);
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Follow status fetched",
-                        response));
-    }
-
+    /**
+     * 12. REQUEST DETAILS CHANGE
+     */
     @PostMapping("/{businessId}/change-request")
     public ResponseEntity<ApiResponse<String>> requestBusinessDetailsChange(
             @PathVariable String businessId,
             @RequestBody Business changeDetails) {
 
-        businessService.requestBusinessDetailsChange(
-                businessId,
-                changeDetails);
-
+        businessService.requestBusinessDetailsChange(businessId, changeDetails);
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "Business details change request submitted successfully and is pending approval",
                         businessId));
     }
 
-    @GetMapping({"/{shopId}/reviews", "/{shopId}/reviews/list"})
-    public ResponseEntity<ApiResponse<List<ReviewResponse>>> getShopReviews(
-            @PathVariable String shopId) {
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Shop reviews fetched",
-                        new java.util.ArrayList<>()
-                )
-        );
-    }
-
-    @GetMapping("/internal-api/businesses/{businessId}")
-    public ResponseEntity<ApiResponse<BusinessResponseDTO>>
-    getInternalBusinessById(
-            @PathVariable String businessId) {
-
-        Business business =
-                businessService.getBusinessById(businessId)
-                        .orElseThrow(() ->
-                                new ResourceNotFoundException(
-                                        "Business not found"));
-
-        BusinessResponseDTO dto =
-                businessService.toResponseDTO(business);
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Business retrieved",
-                        dto));
-    }
-
-    @GetMapping("/internal-api/businesses/user/{userId}")
-    public ResponseEntity<ApiResponse<List<BusinessSummaryDTO>>>
-    getInternalBusinessesByUserId(
-            @PathVariable String userId) {
-
-        List<Business> businesses =
-                businessService.getBusinessesByUserId(userId);
-
-        List<BusinessSummaryDTO> dtos =
-                businesses.stream()
-                        .map(businessService::toSummaryDTO)
-                        .toList();
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Businesses retrieved",
-                        dtos));
-    }
-
-    @GetMapping("/internal-api/businesses/exists/{businessId}")
-    public ResponseEntity<ApiResponse<Boolean>>
-    checkBusinessExists(
-            @PathVariable String businessId) {
-
-        boolean exists =
-                businessService.getBusinessById(businessId)
-                        .isPresent();
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Check completed",
-                        exists));
-    }
-
-    @GetMapping("/internal-api/businesses/exists-by-user/{userId}")
-    public ResponseEntity<ApiResponse<Boolean>>
-    checkBusinessExistsByUserId(
-            @PathVariable String userId) {
-
-        boolean exists =
-                !businessService
-                        .getBusinessesByUserId(userId)
-                        .isEmpty();
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Check completed",
-                        exists));
-    }
-    
-    
-    		@PostMapping("/{businessId}/verification/request")
-    		public ResponseEntity<ApiResponse<Void>> requestVerification(
-    		        @PathVariable String businessId) {
-
-    		    businessService.requestVerification(businessId);
-
-    		    return ResponseEntity.ok(
-    		            ApiResponse.success(
-    		                    "Business verification request submitted",
-    		                    null
-    		            )
-    		    );
-    		}
-    		
 
 }

@@ -186,6 +186,9 @@ public class Business {
     @Column(length = 4000)
     private String socialLinks;
 
+    @Column(name = "banner_url", columnDefinition = "TEXT")
+    private String bannerUrl;
+
     /**
      * Generate business identity automatically.
      */
