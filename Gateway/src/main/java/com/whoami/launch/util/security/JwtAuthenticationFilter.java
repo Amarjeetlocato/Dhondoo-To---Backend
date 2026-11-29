@@ -105,6 +105,7 @@ public class JwtAuthenticationFilter implements WebFilter, Ordered {
                     || path.startsWith("/api/reels")
                     || path.startsWith("/api/businesses")
                     || path.startsWith("/api/shops")
+                    || path.startsWith("/api/reviews")
                     || path.startsWith("/api/billing/")
                     || path.startsWith("/internal/")
                     || path.startsWith("/s/")

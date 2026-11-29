@@ -239,6 +239,11 @@ public class BusinessServiceImpl implements BusinessService {
                     businessDetails.getSocialLinks());
         }
 
+        if (businessDetails.getBannerUrl() != null) {
+            existingBusiness.setBannerUrl(
+                    businessDetails.getBannerUrl());
+        }
+
         Business savedBusiness =
                 businessRepository.save(existingBusiness);
 
@@ -279,7 +284,7 @@ public class BusinessServiceImpl implements BusinessService {
         java.util.Map<String, String> payload = new java.util.HashMap<>();
         payload.put("businessId", business.getBusinessId());
         payload.put("businessName", business.getBusinessName());
-        payload.put("imageUrl", "");
+        payload.put("imageUrl", business.getBannerUrl() != null ? business.getBannerUrl() : "");
 
         for (String host : chatHosts) {
             try {
@@ -403,7 +408,8 @@ public class BusinessServiceImpl implements BusinessService {
                 business.getPaymentQrCode1Url(),
                 business.getPaymentQrCode2Url(),
                 business.getPaymentNotes(),
-                business.getSocialLinks());
+                business.getSocialLinks(),
+                business.getBannerUrl());
     }
 
     @Override
@@ -479,6 +485,7 @@ public class BusinessServiceImpl implements BusinessService {
     }
 
     @Override
+    @Transactional
     public FollowBusinessResponse followBusiness(
             String businessId,
             String userId) {
@@ -506,6 +513,7 @@ public class BusinessServiceImpl implements BusinessService {
     }
 
     @Override
+    @Transactional
     public FollowBusinessResponse unfollowBusiness(
             String businessId,
             String userId) {
@@ -520,8 +528,8 @@ public class BusinessServiceImpl implements BusinessService {
             String businessId,
             String userId) {
 
-        boolean following =
-                followerRepository
+        boolean following = userId != null && !userId.isBlank()
+                && followerRepository
                         .findByBusinessIdAndUserId(businessId, userId)
                         .isPresent();
 

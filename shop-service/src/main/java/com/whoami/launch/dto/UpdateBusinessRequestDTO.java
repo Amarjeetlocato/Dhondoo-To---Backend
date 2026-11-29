@@ -12,12 +12,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class UpdateBusinessRequestDTO {
 
-    @NotBlank(message = "Business name is required")
     @Size(min = 3, max = 150, message = "Business name must be between 3 and 150 characters")
     private String businessName;
 
-    @NotBlank(message = "Mobile number is required")
-    @Pattern(regexp = "^[0-9]{10}$", message = "Valid 10-digit mobile number is required")
+    @Pattern(regexp = "^$|^[0-9]{10}$", message = "Valid 10-digit mobile number is required")
     private String mobileNumber;
 
     private BusinessType businessType;

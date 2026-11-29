@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.locato.constants.events.service.ServiceCreatedEvent;
 import com.locato.constants.events.service.ServiceDeletedEvent;
@@ -42,6 +43,7 @@ public class ServiceServiceImpl implements ServiceService {
     // ==================== CREATE SERVICE ====================
 
     @Override
+    @Transactional
     public Service createService(Service service) {
         if (service == null) {
             throw new IllegalArgumentException("Service payload must not be null");
@@ -57,6 +59,34 @@ public class ServiceServiceImpl implements ServiceService {
 
         if (service.getPrice() == null || service.getPrice() < 0) {
             throw new IllegalArgumentException("Valid service price is required");
+        }
+
+        if (service.getThumbnailUrl() == null) {
+            service.setThumbnailUrl("");
+        }
+        if (service.getVideoUrl() == null) {
+            service.setVideoUrl("");
+        }
+        if (service.getDescription() == null) {
+            service.setDescription("");
+        }
+        if (service.getDuration() == null || service.getDuration().isBlank()) {
+            service.setDuration("1 Hour");
+        }
+        if (service.getOrderType() == null || service.getOrderType().isBlank()) {
+            service.setOrderType("STANDARD");
+        }
+        if (service.getSuggestion() == null || service.getSuggestion().isBlank()) {
+            service.setSuggestion("DEFAULT");
+        }
+        if (service.getVisibility() == null || service.getVisibility().isBlank()) {
+            service.setVisibility("PUBLIC");
+        }
+        if (service.getBadges() == null || service.getBadges().isBlank()) {
+            service.setBadges("REGULAR");
+        }
+        if (service.getCategory() == null || service.getCategory().isBlank()) {
+            service.setCategory("General");
         }
 
         if (service.getBusinessId() != null && !service.getBusinessId().isBlank()) {
@@ -119,6 +149,7 @@ public class ServiceServiceImpl implements ServiceService {
     // ==================== UPDATE SERVICE ====================
 
     @Override
+    @Transactional
     public Service updateService(
             String serviceId,
             Service serviceDetails) {
@@ -294,6 +325,7 @@ public class ServiceServiceImpl implements ServiceService {
     // ==================== DELETE SERVICE ====================
 
     @Override
+    @Transactional
     public void deleteService(String serviceId) {
 
         Service service = serviceRepository

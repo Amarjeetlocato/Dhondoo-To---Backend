@@ -14,6 +14,8 @@ import com.whoami.launch.entity.Review;
 import com.whoami.launch.enums.ReviewStatus;
 import com.whoami.launch.enums.ReviewTargetType;
 import com.whoami.launch.enums.VerificationType;
+import com.whoami.launch.exception.ResourceNotFoundException;
+import com.whoami.launch.repository.BusinessRepository;
 import com.whoami.launch.repository.ProductRepository;
 import com.whoami.launch.repository.ReviewRepository;
 import com.whoami.launch.repository.ServiceRepository;
@@ -28,13 +30,14 @@ public class ReviewServiceImpl implements ReviewService {
     private final ReviewRepository reviewRepository;
     private final ProductRepository productRepository;
     private final ServiceRepository serviceRepository;
+    private final BusinessRepository businessRepository;
 
     @Override
     public ReviewResponse createReview(
             String userId,
             ReviewRequest request) {
 
-        validateTarget(
+        String businessId = resolveBusinessIdAndValidateTarget(
                 request.getTargetType(),
                 request.getTargetId());
 
@@ -44,12 +47,13 @@ public class ReviewServiceImpl implements ReviewService {
                         request.getTargetType(),
                         request.getTargetId())
                 .ifPresent(review -> {
-                    throw new RuntimeException(
+                    throw new IllegalStateException(
                             "Review already exists");
                 });
 
         Review review = new Review();
 
+        review.setBusinessId(businessId);
         review.setUserId(userId);
         review.setTargetType(request.getTargetType());
         review.setTargetId(request.getTargetId());
@@ -71,11 +75,11 @@ public class ReviewServiceImpl implements ReviewService {
         Review review =
                 reviewRepository.findByReviewId(reviewId)
                         .orElseThrow(() ->
-                                new RuntimeException(
+                                new ResourceNotFoundException(
                                         "Review not found"));
 
         if (!review.getUserId().equals(userId)) {
-            throw new RuntimeException(
+            throw new IllegalStateException(
                     "You can update only your own review");
         }
 
@@ -94,11 +98,11 @@ public class ReviewServiceImpl implements ReviewService {
         Review review =
                 reviewRepository.findByReviewId(reviewId)
                         .orElseThrow(() ->
-                                new RuntimeException(
+                                new ResourceNotFoundException(
                                         "Review not found"));
 
         if (!review.getUserId().equals(userId)) {
-            throw new RuntimeException(
+            throw new IllegalStateException(
                     "You can delete only your own review");
         }
 
@@ -211,30 +215,29 @@ public class ReviewServiceImpl implements ReviewService {
                 });
     }
 
-    private void validateTarget(
+    private String resolveBusinessIdAndValidateTarget(
             ReviewTargetType targetType,
             String targetId) {
 
-        switch (targetType) {
+        return switch (targetType) {
+            case PRODUCT -> productRepository.findByProductId(targetId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Product not found"))
+                    .getBusinessId();
 
-            case PRODUCT:
-                productRepository.findByProductId(targetId)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Product not found"));
-                break;
+            case SERVICE -> serviceRepository.findByServiceId(targetId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Service not found"))
+                    .getBusinessId();
 
-            case SERVICE:
-                serviceRepository.findByServiceId(targetId)
-                        .orElseThrow(() ->
-                                new RuntimeException(
-                                        "Service not found"));
-                break;
-
-            default:
-                throw new RuntimeException(
-                        "Invalid review target type");
-        }
+            case SHOP -> businessRepository.findByBusinessId(targetId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Business not found"))
+                    .getBusinessId();
+        };
     }
 
     private ReviewResponse mapToResponse(

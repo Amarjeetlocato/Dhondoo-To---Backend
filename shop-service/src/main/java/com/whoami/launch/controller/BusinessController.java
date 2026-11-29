@@ -172,8 +172,12 @@ public class BusinessController {
             @Valid @RequestBody UpdateBusinessRequestDTO request) {
 
         Business businessDetails = new Business();
-        businessDetails.setBusinessName(request.getBusinessName());
-        businessDetails.setMobileNumber(request.getMobileNumber());
+        if (request.getBusinessName() != null && !request.getBusinessName().isBlank()) {
+            businessDetails.setBusinessName(request.getBusinessName());
+        }
+        if (request.getMobileNumber() != null && !request.getMobileNumber().isBlank()) {
+            businessDetails.setMobileNumber(request.getMobileNumber());
+        }
         if (request.getBusinessType() != null) businessDetails.setBusinessType(request.getBusinessType());
         if (request.getBusinessStatus() != null) businessDetails.setBusinessStatus(request.getBusinessStatus());
         if (request.getAcceptingOrders() != null) businessDetails.setAcceptingOrders(request.getAcceptingOrders());

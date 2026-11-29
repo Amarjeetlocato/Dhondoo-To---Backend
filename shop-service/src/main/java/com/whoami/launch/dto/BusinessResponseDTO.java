@@ -54,4 +54,5 @@ public class BusinessResponseDTO {
     private String paymentQrCode2Url;
     private String paymentNotes;
     private Object socialLinks;
+    private String bannerUrl;
 }
