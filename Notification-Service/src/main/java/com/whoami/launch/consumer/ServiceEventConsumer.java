@@ -49,7 +49,7 @@ public class ServiceEventConsumer {
 									.targetType("SERVICE")
 									.type(com.whoami.launch.enums.NotificationType.SERVICE)
 									.sendPush(true)
-									.deepLink("/shop/account")
+									.deepLink("/account")
 									.build()
 					);
 				} else if ("SERVICE_UPDATED".equals(eventType)) {

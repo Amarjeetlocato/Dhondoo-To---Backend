@@ -1,0 +1,15 @@
+package com.locato.constants.events.order;
+
+public enum OrderEventType {
+    ORDER_CREATED,
+    ORDER_ACCEPTED,
+    ORDER_PAYMENT_CONFIRMED,
+    ORDER_PREPARING,
+    ORDER_READY,
+    ORDER_DISPATCHED,
+    ORDER_OUT_FOR_DELIVERY,
+    ORDER_DELIVERED,
+    ORDER_REJECTED,
+    ORDER_CANCELLED,
+    ORDER_DETAILS_UPDATED
+}

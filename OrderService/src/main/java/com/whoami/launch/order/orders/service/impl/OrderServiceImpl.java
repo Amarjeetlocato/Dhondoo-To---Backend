@@ -1,17 +1,23 @@
 package com.whoami.launch.order.orders.service.impl;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.locato.constants.events.EventSources;
+import com.locato.constants.events.EventVersions;
+import com.locato.constants.events.order.OrderEventType;
+import com.locato.constants.events.order.OrderStatusEvent;
 import com.locato.constants.topics.KafkaTopics;
-import com.whoami.launch.dto.NotificationEvent;
-import com.whoami.launch.enums.NotificationType;
 import com.whoami.launch.order.cart.entity.Cart;
 import com.whoami.launch.order.cart.repository.CartRepository;
 import com.whoami.launch.order.enums.OrderStatus;
@@ -24,14 +30,15 @@ import com.whoami.launch.order.orders.dto.PlaceOrderRequest;
 import com.whoami.launch.order.orders.dto.UpdateDeliveryLocationRequest;
 import com.whoami.launch.order.orders.entity.Order;
 import com.whoami.launch.order.orders.entity.OrderItem;
+import com.whoami.launch.order.orders.entity.ProductSnapshot;
 import com.whoami.launch.order.orders.repository.OrderItemRepository;
 import com.whoami.launch.order.orders.repository.OrderRepository;
+import com.whoami.launch.order.orders.repository.ProductSnapshotRepository;
 import com.whoami.launch.order.orders.service.OrderService;
 import com.whoami.launch.order.delivery.DeliveryGatewayClient;
 import com.whoami.launch.order.delivery.DeliveryGatewayFactory;
 import com.whoami.launch.order.delivery.DispatchResult;
 import com.whoami.launch.producer.OrderKafkaProducer;
-import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -44,8 +51,12 @@ public class OrderServiceImpl implements OrderService {
     private final CartRepository cartRepository;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final ProductSnapshotRepository productSnapshotRepository;
     private final OrderKafkaProducer orderKafkaProducer;
     private final DeliveryGatewayFactory deliveryGatewayFactory;
+
+    @Value("${shop.service.url:http://localhost:8084}")
+    private String shopServiceUrl;
 
     @Override
     @Transactional
@@ -76,6 +87,7 @@ public class OrderServiceImpl implements OrderService {
             List<Cart> items = entry.getValue();
 
             // Validate Store Open Status & Accepting Orders setting in shop-service
+            String bOwnerUserId = null;
             String bName = "Business";
             String bLogo = null;
             String bBanner = null;
@@ -86,7 +98,7 @@ public class OrderServiceImpl implements OrderService {
 
             try {
                 org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
-                String shopUrl = "http://localhost:8084/internal/businesses/" + businessId;
+                String shopUrl = shopServiceUrl + "/internal/businesses/" + businessId;
                 org.springframework.http.ResponseEntity<java.util.Map> shopRes = restTemplate.getForEntity(shopUrl, java.util.Map.class);
                 if (shopRes.getStatusCode().is2xxSuccessful() && shopRes.getBody() != null) {
                     java.util.Map shopData = shopRes.getBody();
@@ -101,6 +113,9 @@ public class OrderServiceImpl implements OrderService {
                         throw new BadRequestException("Store is currently NOT accepting orders.");
                     }
 
+                    if (shopData.get("userId") != null) {
+                        bOwnerUserId = shopData.get("userId").toString();
+                    }
                     bName = (String) (shopData.get("businessName") != null ? shopData.get("businessName") : shopData.get("name"));
                     bLogo = (String) (shopData.get("logoUrl") != null ? shopData.get("logoUrl") : shopData.get("imageUrl"));
                     bBanner = (String) shopData.get("bannerUrl");
@@ -115,6 +130,12 @@ public class OrderServiceImpl implements OrderService {
                 log.warn("Could not check store open status for businessId={}: {}", businessId, e.getMessage());
             }
 
+            if (bOwnerUserId == null || bOwnerUserId.isBlank()) {
+                bOwnerUserId = productSnapshotRepository.findFirstByBusinessId(businessId)
+                        .map(ProductSnapshot::getUserId)
+                        .orElse(null);
+            }
+
             String orderId =
                     "ORDER_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
 
@@ -123,6 +144,7 @@ public class OrderServiceImpl implements OrderService {
             order.setOrderId(orderId);
             order.setCustomerId(customerId);
             order.setBusinessId(businessId);
+            order.setBusinessOwnerId(bOwnerUserId);
             order.setBusinessNameSnapshot(bName);
             order.setBusinessLogoSnapshot(bLogo);
             order.setBusinessBannerSnapshot(bBanner);
@@ -198,18 +220,12 @@ public class OrderServiceImpl implements OrderService {
 
             orderItemRepository.saveAll(orderItems);
 
-            sendOrderStatusNotification(savedOrder);
-
-            /*
-             * Business-owner notification is intentionally
-             * not migrated here yet.
-             *
-             * businessId != userId.
-             *
-             * We need the business owner's userId from
-             * the Order/business snapshot architecture
-             * before sending this notification correctly.
-             */
+            publishOrderLifecycleEvent(
+                    savedOrder,
+                    orderItems,
+                    OrderEventType.ORDER_CREATED,
+                    null
+            );
 
             responses.add(
                     toResponse(
@@ -305,112 +321,155 @@ public class OrderServiceImpl implements OrderService {
                                 )
                         );
 
+        String previousStatus = order.getStatus() != null ? order.getStatus().name() : null;
         order.setStatus(newStatus);
 
         Order updated =
                 orderRepository.save(order);
 
-        sendOrderStatusNotification(updated);
+        List<OrderItem> items =
+                orderItemRepository.findByOrderId(updated.getOrderId());
+
+        publishOrderLifecycleEvent(
+                updated,
+                items,
+                mapStatusToEventType(newStatus),
+                previousStatus
+        );
 
         return toResponse(
                 updated,
-                orderItemRepository
-                        .findByOrderId(
-                                updated.getOrderId()
-                        )
+                items
         );
     }
 
-    private void sendOrderStatusNotification(
-            Order order) {
+    private OrderEventType mapStatusToEventType(OrderStatus status) {
+        if (status == null) {
+            return OrderEventType.ORDER_CREATED;
+        }
+        return switch (status) {
+            case REQUESTED -> OrderEventType.ORDER_CREATED;
+            case ACCEPTED -> OrderEventType.ORDER_ACCEPTED;
+            case PAYMENT_CONFIRMED -> OrderEventType.ORDER_PAYMENT_CONFIRMED;
+            case PREPARING -> OrderEventType.ORDER_PREPARING;
+            case READY -> OrderEventType.ORDER_READY;
+            case DISPATCHED -> OrderEventType.ORDER_DISPATCHED;
+            case OUT_FOR_DELIVERY -> OrderEventType.ORDER_OUT_FOR_DELIVERY;
+            case DELIVERED -> OrderEventType.ORDER_DELIVERED;
+            case REJECTED -> OrderEventType.ORDER_REJECTED;
+            case CANCELLED -> OrderEventType.ORDER_CANCELLED;
+        };
+    }
 
-        String title;
-        String message;
-
-        switch (order.getStatus()) {
-
-            case REQUESTED:
-                title = "Order Placed";
-                message =
-                        "Your order has been placed successfully.";
-                break;
-
-            case ACCEPTED:
-                title = "Order Accepted";
-                message =
-                        "Your order has been accepted by the business.";
-                break;
-
-            case PAYMENT_CONFIRMED:
-                title = "Payment Confirmed 💳";
-                message =
-                        "Shopkeeper confirmed your payment. Order is now moving to preparation!";
-                break;
-
-            case REJECTED:
-                title = "Order Rejected";
-                message =
-                        "Your order has been rejected by the business.";
-                break;
-
-            case PREPARING:
-                title = "Order Preparing";
-                message =
-                        "Your order is currently being prepared.";
-                break;
-
-            case READY:
-                title = "Order Ready";
-                message =
-                        "Your order is ready.";
-                break;
-
-            case DISPATCHED:
-                title = "Order Dispatched 🛵";
-                message =
-                        "Your order has been dispatched by the shopkeeper.";
-                break;
-
-            case OUT_FOR_DELIVERY:
-                title = "Out for Delivery 🛵";
-                message =
-                        "Your order is out for delivery to your address.";
-                break;
-
-            case DELIVERED:
-                title = "Order Delivered";
-                message =
-                        "Your order has been delivered successfully.";
-                break;
-
-            case CANCELLED:
-                title = "Order Cancelled";
-                message =
-                        "Your order has been cancelled.";
-                break;
-
-            default:
-                return;
+    private String resolveBusinessOwnerId(Order order) {
+        if (order.getBusinessOwnerId() != null && !order.getBusinessOwnerId().isBlank()) {
+            return order.getBusinessOwnerId();
+        }
+        String ownerId = null;
+        try {
+            org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
+            String shopUrl = shopServiceUrl + "/internal/businesses/" + order.getBusinessId();
+            org.springframework.http.ResponseEntity<java.util.Map> shopRes = restTemplate.getForEntity(shopUrl, java.util.Map.class);
+            if (shopRes.getStatusCode().is2xxSuccessful() && shopRes.getBody() != null) {
+                java.util.Map shopData = shopRes.getBody();
+                if (shopData.get("userId") != null) {
+                    ownerId = shopData.get("userId").toString();
+                }
+                if ((order.getBusinessNameSnapshot() == null || order.getBusinessNameSnapshot().isBlank() || "Business".equals(order.getBusinessNameSnapshot()))
+                        && shopData.get("businessName") != null) {
+                    order.setBusinessNameSnapshot(shopData.get("businessName").toString());
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Could not resolve business owner from shop-service for businessId={}: {}", order.getBusinessId(), e.getMessage());
         }
 
-        try {
-            NotificationEvent event =
-                    NotificationEvent.builder()
-                            .userId(order.getCustomerId())
-                            .title(title)
-                            .message(message)
-                            .targetId(order.getOrderId())
-                            .targetType("ORDER")
-                            .type(NotificationType.ORDER)
-                            .sendPush(true)
-                            .build();
+        if (ownerId == null || ownerId.isBlank()) {
+            ownerId = productSnapshotRepository.findFirstByBusinessId(order.getBusinessId())
+                    .map(ProductSnapshot::getUserId)
+                    .orElse(null);
+        }
 
-            orderKafkaProducer.publish(
-                    KafkaTopics.NOTIFICATION_EVENTS,
-                    event
-            );
+        if (ownerId != null && !ownerId.isBlank()) {
+            order.setBusinessOwnerId(ownerId);
+            try {
+                orderRepository.save(order);
+            } catch (Exception ignored) {
+            }
+        }
+        return ownerId;
+    }
+
+    private void publishOrderLifecycleEvent(
+            Order order,
+            List<OrderItem> items,
+            OrderEventType eventType,
+            String previousStatus) {
+
+        try {
+            String ownerId = resolveBusinessOwnerId(order);
+            String fullOrderId = order.getOrderId() != null ? order.getOrderId() : "";
+            String shortId = fullOrderId.length() > 6
+                    ? fullOrderId.substring(fullOrderId.length() - 6).toUpperCase()
+                    : fullOrderId.toUpperCase();
+
+            BigDecimal subtotal = order.getSubtotal() != null ? order.getSubtotal() : BigDecimal.ZERO;
+            BigDecimal deliveryFee = order.getDeliveryFee() != null ? order.getDeliveryFee() : BigDecimal.ZERO;
+            BigDecimal totalAmount = subtotal.add(deliveryFee);
+
+            int itemCount = 0;
+            String itemsSummary = "Order items";
+            if (items != null && !items.isEmpty()) {
+                itemCount = items.stream()
+                        .mapToInt(i -> i.getQuantity() != null ? i.getQuantity() : 1)
+                        .sum();
+                itemsSummary = items.stream()
+                        .limit(3)
+                        .map(i -> (i.getQuantity() != null ? i.getQuantity() : 1) + "x "
+                                + (i.getProductNameSnapshot() != null ? i.getProductNameSnapshot() : "Item"))
+                        .collect(Collectors.joining(", "));
+                if (items.size() > 3) {
+                    itemsSummary += " +" + (items.size() - 3) + " more";
+                }
+            }
+
+            OrderStatusEvent event = OrderStatusEvent.builder()
+                    .eventId(UUID.randomUUID())
+                    .eventType(eventType)
+                    .eventVersion(EventVersions.V1)
+                    .source(EventSources.ORDER_SERVICE)
+                    .occurredAt(LocalDateTime.now())
+                    .correlationId(fullOrderId)
+                    .orderId(fullOrderId)
+                    .shortOrderId(shortId)
+                    .customerId(order.getCustomerId())
+                    .customerPhone(order.getCustomerPhone())
+                    .businessId(order.getBusinessId())
+                    .businessOwnerId(ownerId)
+                    .businessName(order.getBusinessNameSnapshot() != null ? order.getBusinessNameSnapshot() : "Shop")
+                    .businessLogo(order.getBusinessLogoSnapshot())
+                    .previousStatus(previousStatus)
+                    .currentStatus(order.getStatus() != null ? order.getStatus().name() : null)
+                    .fulfillmentType(order.getFulfillmentType() != null ? order.getFulfillmentType() : "HOME_DELIVERY")
+                    .subtotal(subtotal)
+                    .deliveryFee(deliveryFee)
+                    .totalAmount(totalAmount)
+                    .itemCount(itemCount)
+                    .itemsSummary(itemsSummary)
+                    .deliveryAddress(order.getDeliveryAddress())
+                    .deliveryPartner(order.getDeliveryPartner())
+                    .trackingId(order.getTrackingId())
+                    .deliveryStatus(order.getDeliveryStatus())
+                    .deliveryBoyName(order.getDeliveryBoyName())
+                    .deliveryBoyPhone(order.getDeliveryBoyPhone())
+                    .estimatedDeliveryTime(order.getEstimatedDeliveryTime())
+                    .build();
+
+            orderKafkaProducer.publish(KafkaTopics.ORDER_EVENTS, event);
+            log.info("Published OrderStatusEvent type={} orderId={} customerId={} ownerId={}",
+                    eventType, fullOrderId, order.getCustomerId(), ownerId);
         } catch (Exception e) {
-            log.warn("Could not publish Kafka notification for orderId={}: {}", order.getOrderId(), e.getMessage());
+            log.warn("Could not publish OrderStatusEvent for orderId={}: {}", order.getOrderId(), e.getMessage());
         }
     }
 
@@ -435,6 +494,14 @@ public class OrderServiceImpl implements OrderService {
 
         response.setBusinessId(
                 order.getBusinessId()
+        );
+
+        response.setBusinessOwnerId(
+                order.getBusinessOwnerId()
+        );
+
+        response.setSellerUserId(
+                order.getBusinessOwnerId()
         );
 
         response.setBusinessName(
@@ -577,6 +644,8 @@ public class OrderServiceImpl implements OrderService {
         DeliveryGatewayClient gateway = deliveryGatewayFactory.getGateway(request.getDeliveryPartner());
         DispatchResult dispatchResult = gateway.dispatchParcel(order, request);
 
+        String previousStatus = order.getStatus() != null ? order.getStatus().name() : null;
+
         order.setDeliveryPartner(dispatchResult.getDeliveryPartner());
         order.setTrackingId(dispatchResult.getTrackingId());
         order.setDeliveryStatus("DISPATCHED");
@@ -591,22 +660,12 @@ public class OrderServiceImpl implements OrderService {
         Order saved = orderRepository.save(order);
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
 
-        // Notify customer of parcel dispatch
-        try {
-            NotificationEvent notificationEvent = NotificationEvent.builder()
-                    .userId(order.getCustomerId())
-                    .title("Parcel Dispatched 📦")
-                    .message("Your order #" + order.getOrderId() + " has been dispatched via " + dispatchResult.getDeliveryPartner() + ". Tracking ID: " + dispatchResult.getTrackingId())
-                    .targetId(order.getOrderId())
-                    .targetType("ORDER")
-                    .type(NotificationType.ORDER)
-                    .sendPush(true)
-                    .build();
-
-            orderKafkaProducer.publish(KafkaTopics.NOTIFICATION_EVENTS, notificationEvent);
-        } catch (Exception e) {
-            // notification warning
-        }
+        publishOrderLifecycleEvent(
+                saved,
+                items,
+                OrderEventType.ORDER_OUT_FOR_DELIVERY,
+                previousStatus
+        );
 
         return toResponse(saved, items);
     }
@@ -629,9 +688,16 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
 
+        String previousStatus = order.getStatus() != null ? order.getStatus().name() : null;
+        String previousDeliveryStatus = order.getDeliveryStatus();
+        boolean statusUpdated = false;
+
         if (request.getLatitude() != null) order.setDeliveryBoyLat(request.getLatitude());
         if (request.getLongitude() != null) order.setDeliveryBoyLng(request.getLongitude());
         if (request.getDeliveryStatus() != null && !request.getDeliveryStatus().isBlank()) {
+            if (!request.getDeliveryStatus().equalsIgnoreCase(previousDeliveryStatus)) {
+                statusUpdated = true;
+            }
             order.setDeliveryStatus(request.getDeliveryStatus());
             if ("DELIVERED".equalsIgnoreCase(request.getDeliveryStatus())) {
                 order.setStatus(OrderStatus.DELIVERED);
@@ -640,6 +706,13 @@ public class OrderServiceImpl implements OrderService {
 
         Order saved = orderRepository.save(order);
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
+
+        if (saved.getStatus() == OrderStatus.DELIVERED && !OrderStatus.DELIVERED.name().equals(previousStatus)) {
+            publishOrderLifecycleEvent(saved, items, OrderEventType.ORDER_DELIVERED, previousStatus);
+        } else if (statusUpdated) {
+            publishOrderLifecycleEvent(saved, items, OrderEventType.ORDER_OUT_FOR_DELIVERY, previousStatus);
+        }
+
         return toResponse(saved, items);
     }
 
@@ -653,46 +726,268 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + orderId));
 
-        if (request.getCustomerPhone() != null && !request.getCustomerPhone().isBlank()) {
-            order.setCustomerPhone(request.getCustomerPhone());
+        if (request.getCustomerName() != null && !request.getCustomerName().isBlank()) {
+            String trimmedName = request.getCustomerName().trim();
+            String existingNote = order.getCustomerNote();
+            if (existingNote == null || existingNote.isBlank()) {
+                order.setCustomerNote("Name: " + trimmedName);
+            } else {
+                List<String> lines = new ArrayList<>();
+                boolean replaced = false;
+                for (String line : existingNote.split("\n")) {
+                    if (line.startsWith("Name:")) {
+                        lines.add("Name: " + trimmedName);
+                        replaced = true;
+                    } else if (!line.isBlank()) {
+                        lines.add(line);
+                    }
+                }
+                if (!replaced) {
+                    lines.add(0, "Name: " + trimmedName);
+                }
+                order.setCustomerNote(String.join("\n", lines));
+            }
         }
-        if (request.getDeliveryAddress() != null && !request.getDeliveryAddress().isBlank()) {
-            order.setDeliveryAddress(request.getDeliveryAddress());
+        if (request.getCustomerPhone() != null && !request.getCustomerPhone().isBlank()) {
+            order.setCustomerPhone(request.getCustomerPhone().trim());
+        }
+        if (request.getDeliveryAddress() != null) {
+            String addr = request.getDeliveryAddress().trim();
+            order.setDeliveryAddress(addr.isEmpty() ? null : addr);
         }
         if (request.getDeliveryFee() != null) {
-            order.setDeliveryFee(request.getDeliveryFee());
+            order.setDeliveryFee(request.getDeliveryFee().max(BigDecimal.ZERO));
         }
 
         if (request.getItems() != null && !request.getItems().isEmpty()) {
-            orderItemRepository.deleteByOrderId(orderId);
-
             List<OrderItem> newItems = new ArrayList<>();
             BigDecimal calculatedSubtotal = BigDecimal.ZERO;
 
             for (com.whoami.launch.order.orders.dto.UpdateOrderDetailsRequest.OrderItemUpdateDto itemDto : request.getItems()) {
+                String itemName = itemDto.getProductNameSnapshot() != null
+                        ? itemDto.getProductNameSnapshot().trim()
+                        : "";
+                if (itemName.isEmpty()) {
+                    throw new BadRequestException("Every receipt item must have a name");
+                }
+                BigDecimal unitPrice = itemDto.getPriceSnapshot();
+                if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new BadRequestException("Every receipt item must have a valid price greater than 0");
+                }
+                int qty = (itemDto.getQuantity() != null && itemDto.getQuantity() > 0) ? itemDto.getQuantity() : 1;
+
                 OrderItem item = new OrderItem();
                 item.setOrderId(orderId);
-                item.setProductId(itemDto.getProductId() != null ? itemDto.getProductId() : "CUSTOM_ITEM_" + UUID.randomUUID().toString().substring(0, 6));
-                item.setProductNameSnapshot(itemDto.getProductNameSnapshot() != null ? itemDto.getProductNameSnapshot() : "Item");
+                item.setProductId(
+                        (itemDto.getProductId() != null && !itemDto.getProductId().isBlank())
+                                ? itemDto.getProductId().trim()
+                                : "MANUAL_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase()
+                );
+                item.setProductNameSnapshot(itemName);
                 item.setImageSnapshot(itemDto.getImageSnapshot());
-                item.setPriceSnapshot(itemDto.getPriceSnapshot() != null ? itemDto.getPriceSnapshot() : BigDecimal.ZERO);
-                item.setQuantity(itemDto.getQuantity() != null ? itemDto.getQuantity() : 1);
+                item.setPriceSnapshot(unitPrice);
+                item.setQuantity(qty);
 
-                BigDecimal itemTotal = item.getPriceSnapshot().multiply(BigDecimal.valueOf(item.getQuantity()));
+                BigDecimal itemTotal = unitPrice.multiply(BigDecimal.valueOf(qty));
                 item.setTotalPrice(itemTotal);
                 calculatedSubtotal = calculatedSubtotal.add(itemTotal);
 
                 newItems.add(item);
             }
 
+            orderItemRepository.deleteByOrderId(orderId);
             orderItemRepository.saveAll(newItems);
-            order.setSubtotal(request.getSubtotal() != null ? request.getSubtotal() : calculatedSubtotal);
+            order.setSubtotal(calculatedSubtotal);
         }
 
         Order saved = orderRepository.save(order);
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
 
+        publishOrderLifecycleEvent(
+                saved,
+                items,
+                OrderEventType.ORDER_DETAILS_UPDATED,
+                saved.getStatus() != null ? saved.getStatus().name() : null
+        );
+
         return toResponse(saved, items);
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse createManualReceiptOrder(
+            String businessId,
+            com.whoami.launch.order.orders.dto.CreateReceiptOrderRequest request) {
+
+        String targetBusinessId = (businessId != null && !businessId.isBlank())
+                ? businessId.trim()
+                : (request.getBusinessId() != null ? request.getBusinessId().trim() : "");
+
+        if (targetBusinessId.isEmpty()) {
+            throw new BadRequestException("Shop/businessId is required to create a receipt");
+        }
+
+        String customerName = request.getCustomerName() != null ? request.getCustomerName().trim() : "";
+        String customerPhone = request.getCustomerPhone() != null ? request.getCustomerPhone().trim() : "";
+        if (customerName.isEmpty()) {
+            throw new BadRequestException("Customer name is required");
+        }
+        if (customerPhone.isEmpty()) {
+            throw new BadRequestException("Customer phone number is required");
+        }
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new BadRequestException("At least one item is required");
+        }
+
+        String bOwnerUserId = null;
+        String bName = cleanOptional(request.getBusinessName());
+        String bLogo = cleanOptional(request.getBusinessLogo());
+        String bBanner = cleanOptional(request.getBusinessBanner());
+        String bPhone = cleanOptional(request.getBusinessPhone());
+        String bAddr = cleanOptional(request.getBusinessAddress());
+        Double bLat = null;
+        Double bLng = null;
+
+        try {
+            org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
+            String shopUrl = shopServiceUrl + "/internal/businesses/" + targetBusinessId;
+            org.springframework.http.ResponseEntity<java.util.Map> shopRes = restTemplate.getForEntity(shopUrl, java.util.Map.class);
+            if (shopRes.getStatusCode().is2xxSuccessful() && shopRes.getBody() != null) {
+                java.util.Map shopData = shopRes.getBody();
+                if (shopData.get("userId") != null) {
+                    bOwnerUserId = shopData.get("userId").toString();
+                }
+                String resolvedName = cleanOptional(
+                        shopData.get("businessName") != null ? shopData.get("businessName").toString()
+                                : (shopData.get("name") != null ? shopData.get("name").toString() : null)
+                );
+                String resolvedLogo = cleanOptional(
+                        shopData.get("logoUrl") != null ? shopData.get("logoUrl").toString()
+                                : (shopData.get("imageUrl") != null ? shopData.get("imageUrl").toString() : null)
+                );
+                String resolvedBanner = cleanOptional(shopData.get("bannerUrl") != null ? shopData.get("bannerUrl").toString() : null);
+                String resolvedPhone = cleanOptional(
+                        shopData.get("mobileNumber") != null ? shopData.get("mobileNumber").toString()
+                                : (shopData.get("phone") != null ? shopData.get("phone").toString() : null)
+                );
+                String resolvedAddr = cleanOptional(shopData.get("address") != null ? shopData.get("address").toString() : null);
+
+                if (resolvedName != null) bName = resolvedName;
+                if (resolvedLogo != null) bLogo = resolvedLogo;
+                if (resolvedBanner != null) bBanner = resolvedBanner;
+                if (resolvedPhone != null) bPhone = resolvedPhone;
+                if (resolvedAddr != null) bAddr = resolvedAddr;
+                if (shopData.get("latitude") != null) bLat = ((Number) shopData.get("latitude")).doubleValue();
+                if (shopData.get("longitude") != null) bLng = ((Number) shopData.get("longitude")).doubleValue();
+            }
+        } catch (Exception e) {
+            log.warn("Could not fetch shop details for manual receipt businessId={}: {}", targetBusinessId, e.getMessage());
+        }
+
+        if (bOwnerUserId == null || bOwnerUserId.isBlank()) {
+            bOwnerUserId = productSnapshotRepository.findFirstByBusinessId(targetBusinessId)
+                    .map(ProductSnapshot::getUserId)
+                    .orElse(null);
+        }
+
+        String sanitizedPhone = customerPhone.replaceAll("[^0-9A-Za-z]", "");
+        String resolvedCustomerId = cleanOptional(request.getCustomerId());
+        if (resolvedCustomerId == null) {
+            resolvedCustomerId = !sanitizedPhone.isEmpty()
+                    ? "WALKIN_" + sanitizedPhone
+                    : "WALKIN_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
+        }
+
+        String orderId = "ORDER_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+
+        StringBuilder noteBuilder = new StringBuilder("Name: ").append(customerName);
+        String extraNote = cleanOptional(request.getNote());
+        if (extraNote != null) {
+            noteBuilder.append("\nNote: ").append(extraNote);
+        }
+
+        String fulfillmentType = cleanOptional(request.getFulfillmentType());
+        if (fulfillmentType == null) {
+            fulfillmentType = "COUNTER_PICKUP";
+        }
+
+        OrderStatus orderStatus = request.getStatus() != null ? request.getStatus() : OrderStatus.DELIVERED;
+        BigDecimal deliveryFee = request.getDeliveryFee() != null ? request.getDeliveryFee().max(BigDecimal.ZERO) : BigDecimal.ZERO;
+
+        Order order = new Order();
+        order.setOrderId(orderId);
+        order.setCustomerId(resolvedCustomerId);
+        order.setCustomerPhone(customerPhone);
+        order.setBusinessId(targetBusinessId);
+        order.setBusinessOwnerId(bOwnerUserId);
+        order.setBusinessNameSnapshot(bName);
+        order.setBusinessLogoSnapshot(bLogo);
+        order.setBusinessBannerSnapshot(bBanner);
+        order.setBusinessPhone(bPhone);
+        order.setBusinessAddress(bAddr);
+        order.setBusinessLat(bLat);
+        order.setBusinessLng(bLng);
+        order.setFulfillmentType(fulfillmentType);
+        order.setDeliveryFee(deliveryFee);
+        order.setStatus(orderStatus);
+        order.setCustomerNote(noteBuilder.toString());
+        order.setDeliveryAddress(cleanOptional(request.getDeliveryAddress()));
+
+        List<OrderItem> orderItems = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+
+        for (com.whoami.launch.order.orders.dto.CreateReceiptOrderRequest.ReceiptItemDto itemDto : request.getItems()) {
+            String itemName = itemDto.getProductNameSnapshot() != null ? itemDto.getProductNameSnapshot().trim() : "";
+            if (itemName.isEmpty()) {
+                throw new BadRequestException("Every item must have a name");
+            }
+            BigDecimal price = itemDto.getPriceSnapshot();
+            if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BadRequestException("Every item must have a price greater than 0");
+            }
+            int qty = (itemDto.getQuantity() != null && itemDto.getQuantity() > 0) ? itemDto.getQuantity() : 1;
+
+            OrderItem item = new OrderItem();
+            item.setOrderId(orderId);
+            item.setProductId(
+                    cleanOptional(itemDto.getProductId()) != null
+                            ? itemDto.getProductId().trim()
+                            : "MANUAL_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase()
+            );
+            item.setProductNameSnapshot(itemName);
+            item.setImageSnapshot(cleanOptional(itemDto.getImageSnapshot()));
+            item.setPriceSnapshot(price);
+            item.setQuantity(qty);
+
+            BigDecimal itemTotal = price.multiply(BigDecimal.valueOf(qty));
+            item.setTotalPrice(itemTotal);
+            subtotal = subtotal.add(itemTotal);
+
+            orderItems.add(item);
+        }
+
+        order.setSubtotal(subtotal);
+
+        Order savedOrder = orderRepository.save(order);
+        orderItemRepository.saveAll(orderItems);
+
+        publishOrderLifecycleEvent(
+                savedOrder,
+                orderItems,
+                OrderEventType.ORDER_CREATED,
+                null
+        );
+
+        return toResponse(savedOrder, orderItems);
+    }
+
+    private String cleanOptional(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || "null".equalsIgnoreCase(trimmed) || "undefined".equalsIgnoreCase(trimmed)) {
+            return null;
+        }
+        return trimmed;
     }
 
     private void validateBusinessSubscriptionForDelivery(String businessId) {
@@ -701,7 +996,7 @@ public class OrderServiceImpl implements OrderService {
         }
         try {
             org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
-            String url = "http://localhost:8084/internal/businesses/" + businessId + "/access-state";
+            String url = shopServiceUrl + "/internal/businesses/" + businessId + "/access-state";
             org.springframework.http.ResponseEntity<java.util.Map> response = restTemplate.getForEntity(url, java.util.Map.class);
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 Boolean active = (Boolean) response.getBody().get("subscriptionActive");
@@ -726,7 +1021,7 @@ public class OrderServiceImpl implements OrderService {
         if (sId != null && !sId.isBlank()) {
             try {
                 org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
-                String shopUrl = "http://localhost:8084/internal/businesses/" + sId;
+                String shopUrl = shopServiceUrl + "/internal/businesses/" + sId;
                 org.springframework.http.ResponseEntity<java.util.Map> shopRes = restTemplate.getForEntity(shopUrl, java.util.Map.class);
                 if (shopRes.getStatusCode().is2xxSuccessful() && shopRes.getBody() != null) {
                     java.util.Map shopData = shopRes.getBody();

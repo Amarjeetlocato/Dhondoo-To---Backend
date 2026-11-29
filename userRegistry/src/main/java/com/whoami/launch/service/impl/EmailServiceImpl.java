@@ -110,6 +110,11 @@ public class EmailServiceImpl implements EmailService {
         Context context = new Context();
 
         context.setVariable(
+                "name",
+                email
+        );
+
+        context.setVariable(
                 "email",
                 email
         );

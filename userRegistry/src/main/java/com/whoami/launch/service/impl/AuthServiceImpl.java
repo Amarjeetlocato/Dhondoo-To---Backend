@@ -354,9 +354,10 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public String forgotPassword(String email) {
+        String normalizedEmail = email == null ? "" : email.trim();
 
         User user = userRepository
-                .findByEmail(email)
+                .findByEmail(normalizedEmail)
                 .orElseThrow(() ->
                         new UserNotFoundException(
                                 "User not found"
@@ -374,19 +375,17 @@ public class AuthServiceImpl implements AuthService {
         );
 
         user.setResetOtpVerified(false);
-        
-        
 
         userRepository.save(user);
-        
+
         System.out.println(
-                "RESET OTP SAVED | email=" + email +
+                "RESET OTP SAVED | email=" + normalizedEmail +
                 " | hash=" + user.getResetOtp() +
                 " | expiry=" + user.getResetOtpExpiry()
         );
 
         otpService.generateAndSendResetOtp(
-                email,
+                normalizedEmail,
                 otp
         );
 
@@ -397,9 +396,11 @@ public class AuthServiceImpl implements AuthService {
     public String verifyResetOtp(
             String email,
             String otp) {
+        String normalizedEmail = email == null ? "" : email.trim();
+        String normalizedOtp = otp == null ? "" : otp.trim();
 
         User user = userRepository
-                .findByEmail(email)
+                .findByEmail(normalizedEmail)
                 .orElseThrow(() ->
                         new UserNotFoundException(
                                 "User not found"
@@ -413,15 +414,21 @@ public class AuthServiceImpl implements AuthService {
                     "OTP expired"
             );
         }
+
+        if (user.getResetOtp() == null) {
+            throw new InvalidOtpException(
+                    "Invalid OTP"
+            );
+        }
+
         System.out.println(
-                "RESET OTP VERIFY | email=" + email +
+                "RESET OTP VERIFY | email=" + normalizedEmail +
                 " | expiry=" + user.getResetOtpExpiry() +
                 " | hash=" + user.getResetOtp()
         );
         boolean validOtp =
-        		
                 passwordEncoder.matches(
-                        otp,
+                        normalizedOtp,
                         user.getResetOtp()
                 );
 
@@ -436,14 +443,15 @@ public class AuthServiceImpl implements AuthService {
 
         return "Reset OTP verified successfully";
     }
-    
+
     @Override
     public String updatePassword(
             String email,
             String newPassword) {
+        String normalizedEmail = email == null ? "" : email.trim();
 
         User user = userRepository
-                .findByEmail(email)
+                .findByEmail(normalizedEmail)
                 .orElseThrow(() ->
                         new UserNotFoundException(
                                 "User not found"
@@ -470,7 +478,7 @@ public class AuthServiceImpl implements AuthService {
         userRepository.save(user);
 
         emailService.sendPasswordUpdatedEmail(
-                email,
+                normalizedEmail,
                 user.getFullName()
         );
 

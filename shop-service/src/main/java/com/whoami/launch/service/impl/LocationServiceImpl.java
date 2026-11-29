@@ -21,13 +21,44 @@ public class LocationServiceImpl
 
     private final LocationRepository locationRepository;
 
-    // ================= CREATE =================
+    // ================= CREATE / UPSERT =================
 
     @Override
     public Location createLocation(
             Location location) {
 
         return locationRepository.save(location);
+    }
+
+    @Override
+    public Location upsertUserLocation(
+            String userId,
+            Double latitude,
+            Double longitude) {
+
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("User ID is required");
+        }
+        if (latitude == null || longitude == null
+                || Double.isNaN(latitude) || Double.isNaN(longitude)
+                || (latitude == 0.0 && longitude == 0.0)
+                || latitude < -90 || latitude > 90
+                || longitude < -180 || longitude > 180) {
+            throw new IllegalArgumentException("Valid coordinates are required");
+        }
+
+        List<Location> existingList =
+                locationRepository.findByUserIdOrderByTimestampDesc(userId);
+
+        Location target = existingList.isEmpty()
+                ? new Location()
+                : existingList.get(0);
+
+        target.setUserId(userId);
+        target.setLatitude(latitude);
+        target.setLongitude(longitude);
+
+        return locationRepository.save(target);
     }
 
     // ================= UPDATE =================

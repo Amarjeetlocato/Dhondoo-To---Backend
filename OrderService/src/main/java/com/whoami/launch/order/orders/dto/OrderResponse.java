@@ -24,6 +24,10 @@ public class OrderResponse {
 
     private String businessId;
 
+    private String businessOwnerId;
+
+    private String sellerUserId;
+
     private String businessName;
 
     private String businessLogo;

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,6 +28,8 @@ public interface ProductRepository
     List<Product> findByNameContaining(String name);
 
     List<Product> findByBusinessId(String businessId);
+
+    List<Product> findByBusinessIdIn(Collection<String> businessIds);
 
     List<Product> findByVisibility(ProductVisibility visibility);
 

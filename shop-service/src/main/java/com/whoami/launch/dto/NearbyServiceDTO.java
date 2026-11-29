@@ -19,5 +19,7 @@ public class NearbyServiceDTO {
     private String serviceDescription;
 
     private Double distance;
-}
 
+    private String thumbnailUrl;
+    private String videoUrl;
+}

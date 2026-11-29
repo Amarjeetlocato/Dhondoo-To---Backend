@@ -125,4 +125,17 @@ public class OrderController {
         return ResponseEntity.ok(
                 orderService.updateOrderDetails(orderId, businessId, request));
     }
+
+    @PostMapping("/business/create-receipt")
+    public ResponseEntity<OrderResponse> createReceiptOrder(
+            @RequestParam(required = false) String businessId,
+            @Valid @RequestBody com.whoami.launch.order.orders.dto.CreateReceiptOrderRequest request) {
+
+        String targetBusinessId = (businessId != null && !businessId.isBlank())
+                ? businessId
+                : request.getBusinessId();
+
+        return ResponseEntity.ok(
+                orderService.createManualReceiptOrder(targetBusinessId, request));
+    }
 }

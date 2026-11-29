@@ -48,13 +48,81 @@ public class NotificationTemplateServiceImpl
                                 .build()
                 );
 
-                case ORDER -> List.of();
+                case ORDER -> List.of(
+                        NotificationActionDTO.builder()
+                                .key("TRACK_ORDER")
+                                .label("Track Order")
+                                .type("DEEP_LINK")
+                                .authenticationRequired(true)
+                                .build(),
+                        NotificationActionDTO.builder()
+                                .key("MARK_READ")
+                                .label("Mark Read")
+                                .type("SILENT_API")
+                                .endpoint("/api/notifications/read/{notificationId}")
+                                .method("PUT")
+                                .authenticationRequired(true)
+                                .build()
+                );
 
-                case PRODUCT -> List.of();
+                case PRODUCT -> List.of(
+                        NotificationActionDTO.builder()
+                                .key("VIEW_PRODUCT")
+                                .label("Buy Now")
+                                .type("DEEP_LINK")
+                                .authenticationRequired(false)
+                                .build(),
+                        NotificationActionDTO.builder()
+                                .key("MARK_READ")
+                                .label("Mark Read")
+                                .type("SILENT_API")
+                                .endpoint("/api/notifications/read/{notificationId}")
+                                .method("PUT")
+                                .authenticationRequired(true)
+                                .build()
+                );
 
-                case SERVICE -> List.of();
+                case SERVICE -> List.of(
+                        NotificationActionDTO.builder()
+                                .key("VIEW_SERVICE")
+                                .label("View Service")
+                                .type("DEEP_LINK")
+                                .authenticationRequired(false)
+                                .build(),
+                        NotificationActionDTO.builder()
+                                .key("MARK_READ")
+                                .label("Mark Read")
+                                .type("SILENT_API")
+                                .endpoint("/api/notifications/read/{notificationId}")
+                                .method("PUT")
+                                .authenticationRequired(true)
+                                .build()
+                );
+
+                case SHOP -> List.of(
+                        NotificationActionDTO.builder()
+                                .key("VIEW_SHOP")
+                                .label("View Shop")
+                                .type("DEEP_LINK")
+                                .authenticationRequired(false)
+                                .build(),
+                        NotificationActionDTO.builder()
+                                .key("MARK_READ")
+                                .label("Mark Read")
+                                .type("SILENT_API")
+                                .endpoint("/api/notifications/read/{notificationId}")
+                                .method("PUT")
+                                .authenticationRequired(true)
+                                .build()
+                );
 
                 case REEL -> List.of(
+                        NotificationActionDTO.builder()
+                                .key("WATCH_REEL")
+                                .label("Watch Reel")
+                                .type("DEEP_LINK")
+                                .authenticationRequired(false)
+                                .build(),
                         NotificationActionDTO.builder()
                                 .key("LIKE_REEL")
                                 .label("Like")
@@ -69,11 +137,17 @@ public class NotificationTemplateServiceImpl
 
                 case FOLLOW -> List.of(
                         NotificationActionDTO.builder()
-                                .key("FOLLOW_SHOP")
-                                .label("Follow")
+                                .key("VIEW_SHOP")
+                                .label("View Shop")
+                                .type("DEEP_LINK")
+                                .authenticationRequired(false)
+                                .build(),
+                        NotificationActionDTO.builder()
+                                .key("MARK_READ")
+                                .label("Mark Read")
                                 .type("SILENT_API")
-                                .endpoint("/api/shop-follow/follow")
-                                .method("POST")
+                                .endpoint("/api/notifications/read/{notificationId}")
+                                .method("PUT")
                                 .authenticationRequired(true)
                                 .build()
                 );

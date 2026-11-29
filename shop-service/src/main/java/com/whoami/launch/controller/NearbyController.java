@@ -29,7 +29,7 @@ public class NearbyController {
     public ResponseEntity<List<NearbyBusinessDTO>> getNearbyShops(
             @RequestParam Double latitude,
             @RequestParam Double longitude,
-            @RequestParam(defaultValue = "10") Double radiusKm,
+            @RequestParam(defaultValue = "1") Double radiusKm,
             @RequestParam(defaultValue = "20") int limit) {
 
         return ResponseEntity.ok(
@@ -48,7 +48,7 @@ public class NearbyController {
     public ResponseEntity<List<NearbyProductDTO>> getNearbyProducts(
             @RequestParam Double latitude,
             @RequestParam Double longitude,
-            @RequestParam(defaultValue = "10") Double radiusKm,
+            @RequestParam(defaultValue = "1") Double radiusKm,
             @RequestParam(defaultValue = "20") int limit) {
 
         return ResponseEntity.ok(
@@ -67,7 +67,7 @@ public class NearbyController {
     public ResponseEntity<List<NearbyServiceDTO>> getNearbyServices(
             @RequestParam Double latitude,
             @RequestParam Double longitude,
-            @RequestParam(defaultValue = "10") Double radiusKm,
+            @RequestParam(defaultValue = "1") Double radiusKm,
             @RequestParam(defaultValue = "20") int limit) {
 
         return ResponseEntity.ok(
@@ -86,7 +86,7 @@ public class NearbyController {
     public ResponseEntity<List<NearbyReelDTO>> getNearbyReels(
             @RequestParam Double latitude,
             @RequestParam Double longitude,
-            @RequestParam(defaultValue = "10") Double radiusKm,
+            @RequestParam(defaultValue = "1") Double radiusKm,
             @RequestParam(defaultValue = "20") int limit) {
 
         return ResponseEntity.ok(

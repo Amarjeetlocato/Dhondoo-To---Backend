@@ -13,6 +13,11 @@ public interface LocationService {
     Location createLocation(
             Location location);
 
+    Location upsertUserLocation(
+            String userId,
+            Double latitude,
+            Double longitude);
+
     Location updateLocation(
             String locationId,
             Location locationDetails);

@@ -12,6 +12,7 @@ import com.locato.constants.events.businessoperation.DocumentRejectedEvent;
 import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
 import com.locato.constants.events.businessoperation.VerificationRejectedEvent;
 import com.locato.constants.events.businessoperation.VerificationReuploadRequiredEvent;
+import com.locato.constants.events.order.OrderStatusEvent;
 import com.locato.constants.events.product.ProductCreatedEvent;
 import com.locato.constants.events.product.ProductDeletedEvent;
 import com.locato.constants.events.product.ProductUpdatedEvent;
@@ -90,4 +91,6 @@ public interface NotificationService {
     void handleVerificationRejected(VerificationRejectedEvent event);
 
     void handleVerificationReuploadRequired(VerificationReuploadRequiredEvent event);
+
+    void handleOrderStatusEvent(OrderStatusEvent event);
 }

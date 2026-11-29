@@ -72,6 +72,12 @@ public class BillingEventConsumer {
     }
 
     private void handlePaymentCompleted(String customerId, String amount, String transactionId) {
+        String metadataJson = "{\"eventType\":\"PAYMENT_COMPLETED\",\"transactionId\":\""
+                + (transactionId != null ? transactionId.replace("\"", "\\\"") : "")
+                + "\",\"amount\":\""
+                + (amount != null ? amount.replace("\"", "\\\"") : "0")
+                + "\"}";
+
         NotificationRequest request = NotificationRequest.builder()
                 .userId(customerId)
                 .title("Payment Successful 💳")
@@ -79,14 +85,21 @@ public class BillingEventConsumer {
                 .targetId(transactionId)
                 .targetType("PAYMENT")
                 .type(NotificationType.ORDER)
+                .metadataJson(metadataJson)
                 .sendPush(true)
-                .deepLink("/billing")
+                .deepLink("/orders")
                 .build();
 
         notificationService.createNotification(request);
     }
 
     private void handlePaymentFailed(String customerId, String amount, String reason, String transactionId) {
+        String metadataJson = "{\"eventType\":\"PAYMENT_FAILED\",\"transactionId\":\""
+                + (transactionId != null ? transactionId.replace("\"", "\\\"") : "")
+                + "\",\"amount\":\""
+                + (amount != null ? amount.replace("\"", "\\\"") : "0")
+                + "\"}";
+
         NotificationRequest request = NotificationRequest.builder()
                 .userId(customerId)
                 .title("Payment Failed ⚠️")
@@ -94,14 +107,21 @@ public class BillingEventConsumer {
                 .targetId(transactionId)
                 .targetType("PAYMENT")
                 .type(NotificationType.ORDER)
+                .metadataJson(metadataJson)
                 .sendPush(true)
-                .deepLink("/billing")
+                .deepLink("/orders")
                 .build();
 
         notificationService.createNotification(request);
     }
 
     private void handleRefundCompleted(String customerId, String amount, String transactionId) {
+        String metadataJson = "{\"eventType\":\"REFUND_COMPLETED\",\"transactionId\":\""
+                + (transactionId != null ? transactionId.replace("\"", "\\\"") : "")
+                + "\",\"amount\":\""
+                + (amount != null ? amount.replace("\"", "\\\"") : "0")
+                + "\"}";
+
         NotificationRequest request = NotificationRequest.builder()
                 .userId(customerId)
                 .title("Refund Processed 🔄")
@@ -109,8 +129,9 @@ public class BillingEventConsumer {
                 .targetId(transactionId)
                 .targetType("REFUND")
                 .type(NotificationType.ORDER)
+                .metadataJson(metadataJson)
                 .sendPush(true)
-                .deepLink("/billing")
+                .deepLink("/orders")
                 .build();
 
         notificationService.createNotification(request);

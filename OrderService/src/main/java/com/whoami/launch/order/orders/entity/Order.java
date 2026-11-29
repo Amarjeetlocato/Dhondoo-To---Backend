@@ -35,6 +35,9 @@ public class Order {
     @Column(nullable = false, length = 64)
     private String businessId;
 
+    @Column(name = "business_owner_id", length = 64)
+    private String businessOwnerId;
+
     @Column(length = 1024)
     private String businessNameSnapshot;
 

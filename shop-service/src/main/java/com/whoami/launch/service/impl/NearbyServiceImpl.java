@@ -1,6 +1,8 @@
 package com.whoami.launch.service.impl;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -25,6 +27,8 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class NearbyServiceImpl implements NearbyService {
+
+    private static final double KM_PER_DEGREE_LAT = 111.045;
 
     private final BusinessRepository businessRepository;
     private final ProductRepository productRepository;
@@ -149,8 +153,30 @@ public class NearbyServiceImpl implements NearbyService {
     }
 
     // =========================================================
-    // ANONYMOUS / PUBLIC COORDINATE-BASED METHODS
+    // ANONYMOUS / PUBLIC COORDINATE-BASED METHODS (BOUNDING-BOX + BATCHED)
     // =========================================================
+
+    private List<Business> findCandidateBusinesses(
+            double latitude,
+            double longitude,
+            double radiusKm) {
+
+        double paddedRadius = radiusKm * 1.05;
+        double latDelta = paddedRadius / KM_PER_DEGREE_LAT;
+        double minLat = Math.max(-90.0, latitude - latDelta);
+        double maxLat = Math.min(90.0, latitude + latDelta);
+
+        double cosLat = Math.max(0.01, Math.cos(Math.toRadians(latitude)));
+        double lngDelta = paddedRadius / (KM_PER_DEGREE_LAT * cosLat);
+        double minLng = longitude - lngDelta;
+        double maxLng = longitude + lngDelta;
+
+        if (minLng < -180.0 || maxLng > 180.0) {
+            return businessRepository.findAllWithCoordinates();
+        }
+
+        return businessRepository.findWithinBoundingBox(minLat, maxLat, minLng, maxLng);
+    }
 
     @Override
     public List<NearbyBusinessDTO> findNearbyBusiness(
@@ -166,16 +192,14 @@ public class NearbyServiceImpl implements NearbyService {
         double safeRadius = normalizeRadius(radiusKm);
         int safeLimit = normalizeLimit(limit);
 
-        return businessRepository.findAllWithCoordinates()
+        return findCandidateBusinesses(latitude, longitude, safeRadius)
                 .stream()
                 .map(business -> {
-
-                    double distance =
-                            DistanceCalculator.calculateDistance(
-                                    latitude,
-                                    longitude,
-                                    business.getLatitude(),
-                                    business.getLongitude());
+                    double distance = DistanceCalculator.calculateDistance(
+                            latitude,
+                            longitude,
+                            business.getLatitude(),
+                            business.getLongitude());
 
                     return new NearbyBusinessDTO(
                             business.getBusinessId(),
@@ -185,13 +209,13 @@ public class NearbyServiceImpl implements NearbyService {
                             business.getLatitude(),
                             business.getLongitude(),
                             distance,
-                            business.getMobileNumber());
+                            business.getMobileNumber(),
+                            business.getBannerUrl(),
+                            business.getBusinessStatus(),
+                            business.getAcceptingOrders());
                 })
                 .filter(dto -> dto.getDistance() <= safeRadius)
-                .sorted((a, b) ->
-                        Double.compare(
-                                a.getDistance(),
-                                b.getDistance()))
+                .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
                 .limit(safeLimit)
                 .collect(Collectors.toList());
     }
@@ -210,55 +234,34 @@ public class NearbyServiceImpl implements NearbyService {
         double safeRadius = normalizeRadius(radiusKm);
         int safeLimit = normalizeLimit(limit);
 
-        return productRepository
-                .findAllWithBusinessCoordinates()
+        Map<String, BusinessDistance> nearbyBusinesses =
+                findNearbyBusinessMap(latitude, longitude, safeRadius, false);
+
+        if (nearbyBusinesses.isEmpty()) {
+            return List.of();
+        }
+
+        return productRepository.findByBusinessIdIn(nearbyBusinesses.keySet())
                 .stream()
                 .map(product -> {
-
-                    Business business =
-                            businessRepository
-                                    .findByBusinessId(
-                                            product.getBusinessId())
-                                    .orElse(null);
-
-                    if (business == null
-                            || business.getLatitude() == null
-                            || business.getLongitude() == null) {
-
+                    BusinessDistance bd = nearbyBusinesses.get(product.getBusinessId());
+                    if (bd == null) {
                         return null;
                     }
-
-                    /*
-                     * CLOSED + hideProductsWhenClosed = true
-                     *
-                     * Product should not appear in nearby
-                     * discovery.
-                     */
-                    if (shouldHideProductsAndServices(business)) {
-                        return null;
-                    }
-
-                    double distance =
-                            DistanceCalculator.calculateDistance(
-                                    latitude,
-                                    longitude,
-                                    business.getLatitude(),
-                                    business.getLongitude());
-
+                    List<String> images = product.getProductImages();
+                    String firstImage = (images != null && !images.isEmpty()) ? images.get(0) : null;
                     return new NearbyProductDTO(
                             product.getProductId(),
                             product.getProductName(),
                             product.getBusinessId(),
                             product.getProductPrice(),
                             product.getProductDescription(),
-                            distance);
+                            bd.distance(),
+                            images,
+                            firstImage);
                 })
-                .filter(java.util.Objects::nonNull)
-                .filter(dto -> dto.getDistance() <= safeRadius)
-                .sorted((a, b) ->
-                        Double.compare(
-                                a.getDistance(),
-                                b.getDistance()))
+                .filter(Objects::nonNull)
+                .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
                 .limit(safeLimit)
                 .collect(Collectors.toList());
     }
@@ -277,56 +280,33 @@ public class NearbyServiceImpl implements NearbyService {
         double safeRadius = normalizeRadius(radiusKm);
         int safeLimit = normalizeLimit(limit);
 
-        return serviceRepository
-                .findAllFromBusinessesWithCoordinates()
+        Map<String, BusinessDistance> nearbyBusinesses =
+                findNearbyBusinessMap(latitude, longitude, safeRadius, false);
+
+        if (nearbyBusinesses.isEmpty()) {
+            return List.of();
+        }
+
+        return serviceRepository.findByBusinessIdIn(nearbyBusinesses.keySet())
                 .stream()
                 .map(service -> {
-
-                    Business business =
-                            businessRepository
-                                    .findByBusinessId(
-                                            service.getBusinessId())
-                                    .orElse(null);
-
-                    if (business == null
-                            || business.getLatitude() == null
-                            || business.getLongitude() == null) {
-
+                    BusinessDistance bd = nearbyBusinesses.get(service.getBusinessId());
+                    if (bd == null) {
                         return null;
                     }
-
-                    /*
-                     * CLOSED + hideProductsWhenClosed = true
-                     *
-                     * Service should not appear in nearby
-                     * discovery.
-                     */
-                    if (shouldHideProductsAndServices(business)) {
-                        return null;
-                    }
-
-                    double distance =
-                            DistanceCalculator.calculateDistance(
-                                    latitude,
-                                    longitude,
-                                    business.getLatitude(),
-                                    business.getLongitude());
-
                     return new NearbyServiceDTO(
                             service.getServiceId(),
                             service.getName(),
                             service.getBusinessId(),
-                            business.getBusinessName(),
+                            bd.business().getBusinessName(),
                             service.getPrice(),
                             service.getDescription(),
-                            distance);
+                            bd.distance(),
+                            service.getThumbnailUrl(),
+                            service.getVideoUrl());
                 })
-                .filter(java.util.Objects::nonNull)
-                .filter(dto -> dto.getDistance() <= safeRadius)
-                .sorted((a, b) ->
-                        Double.compare(
-                                a.getDistance(),
-                                b.getDistance()))
+                .filter(Objects::nonNull)
+                .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
                 .limit(safeLimit)
                 .collect(Collectors.toList());
     }
@@ -348,98 +328,99 @@ public class NearbyServiceImpl implements NearbyService {
         /*
          * Reels remain visible even when the business is CLOSED.
          */
-        return reelRepository
-                .findAllFromBusinessesWithCoordinates()
+        Map<String, BusinessDistance> nearbyBusinesses =
+                findNearbyBusinessMap(latitude, longitude, safeRadius, true);
+
+        if (nearbyBusinesses.isEmpty()) {
+            return List.of();
+        }
+
+        return reelRepository.findByBusinessIdIn(nearbyBusinesses.keySet())
                 .stream()
                 .map(reel -> {
-
-                    if (reel.getBusinessId() == null) {
+                    BusinessDistance bd = nearbyBusinesses.get(reel.getBusinessId());
+                    if (bd == null) {
                         return null;
                     }
-
-                    Business business =
-                            businessRepository
-                                    .findByBusinessId(
-                                            reel.getBusinessId())
-                                    .orElse(null);
-
-                    if (business == null
-                            || business.getLatitude() == null
-                            || business.getLongitude() == null) {
-
-                        return null;
-                    }
-
-                    double distance =
-                            DistanceCalculator.calculateDistance(
-                                    latitude,
-                                    longitude,
-                                    business.getLatitude(),
-                                    business.getLongitude());
-
                     return new NearbyReelDTO(
                             reel.getReelId(),
                             reel.getBusinessId(),
                             reel.getReelVideo(),
                             reel.getReelDescription(),
-                            distance);
+                            bd.distance(),
+                            reel.getReelThumbnail(),
+                            reel.getReelTitle());
                 })
-                .filter(java.util.Objects::nonNull)
-                .filter(dto -> dto.getDistance() <= safeRadius)
-                .sorted((a, b) ->
-                        Double.compare(
-                                a.getDistance(),
-                                b.getDistance()))
+                .filter(Objects::nonNull)
+                .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
                 .limit(safeLimit)
                 .collect(Collectors.toList());
+    }
+
+    private record BusinessDistance(Business business, double distance) {}
+
+    private Map<String, BusinessDistance> findNearbyBusinessMap(
+            double latitude,
+            double longitude,
+            double safeRadius,
+            boolean includeClosedHidden) {
+
+        return findCandidateBusinesses(latitude, longitude, safeRadius)
+                .stream()
+                .filter(b -> b.getBusinessId() != null && b.getLatitude() != null && b.getLongitude() != null)
+                .filter(b -> includeClosedHidden || !shouldHideProductsAndServices(b))
+                .map(b -> new BusinessDistance(
+                        b,
+                        DistanceCalculator.calculateDistance(
+                                latitude,
+                                longitude,
+                                b.getLatitude(),
+                                b.getLongitude())))
+                .filter(bd -> bd.distance() <= safeRadius)
+                .collect(Collectors.toMap(
+                        bd -> bd.business().getBusinessId(),
+                        bd -> bd,
+                        (a, b) -> a));
     }
 
     // =========================================================
     // CLOSED BUSINESS VISIBILITY
     // =========================================================
 
-    private boolean shouldHideProductsAndServices(
-            Business business) {
-
-        return business.getBusinessStatus()
-                        == com.locato.enums.BusinessStatus.CLOSED
-                && Boolean.TRUE.equals(
-                        business.getHideProductsWhenClosed());
+    private boolean shouldHideProductsAndServices(Business business) {
+        return business.getBusinessStatus() == com.locato.enums.BusinessStatus.CLOSED
+                && Boolean.TRUE.equals(business.getHideProductsWhenClosed());
     }
 
     // =========================================================
     // VALIDATION / NORMALIZATION
     // =========================================================
 
-    private boolean isValidCoordinates(
-            Double latitude,
-            Double longitude) {
-
+    private boolean isValidCoordinates(Double latitude, Double longitude) {
         return latitude != null
                 && longitude != null
+                && !Double.isNaN(latitude)
+                && !Double.isNaN(longitude)
+                && !Double.isInfinite(latitude)
+                && !Double.isInfinite(longitude)
+                && !(latitude == 0.0 && longitude == 0.0)
                 && latitude >= -90
                 && latitude <= 90
                 && longitude >= -180
                 && longitude <= 180;
     }
 
-    private double normalizeRadius(
-            Double radiusKm) {
-
+    private double normalizeRadius(Double radiusKm) {
         if (radiusKm == null || radiusKm <= 0) {
-            return 10.0;
+            return 1.0;
         }
-
         return Math.min(radiusKm, 100.0);
     }
 
-    private int normalizeLimit(
-            int limit) {
-
+    private int normalizeLimit(int limit) {
         if (limit <= 0) {
             return 20;
         }
-
         return Math.min(limit, 100);
     }
 }

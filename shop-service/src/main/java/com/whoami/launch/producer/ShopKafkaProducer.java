@@ -93,8 +93,8 @@ public class ShopKafkaProducer {
                         .businessName(business.getBusinessName())
                         .slug(business.getSlug())
                         .mobileNumber(business.getMobileNumber())
-                        .logoUrl(null)
-                        .bannerUrl(null)
+                        .logoUrl(business.getBannerUrl())
+                        .bannerUrl(business.getBannerUrl())
                         .build();
 
                 kafkaTemplate.send(
@@ -103,17 +103,27 @@ public class ShopKafkaProducer {
                         event);
 
                 if (business.getUserId() != null) {
+                    String shopDeepLink = "/shop/" + business.getBusinessId();
+                    String safeBizName = escapeJson(business.getBusinessName());
+                    String safeBanner = escapeJson(business.getBannerUrl());
+                    String shopMeta = "{\"eventType\":\"SHOP_CREATED\",\"shopId\":\""
+                            + escapeJson(business.getBusinessId())
+                            + "\",\"businessName\":\"" + safeBizName
+                            + "\",\"bannerUrl\":\"" + safeBanner + "\"}";
+
                     com.locato.dto.NotificationEvent notif = com.locato.dto.NotificationEvent.builder()
                             .userId(business.getUserId())
                             .title("Shop Created 🎉")
                             .message("Congratulations! Your shop '" + business.getBusinessName() + "' was created successfully.")
+                            .imageUrl(business.getBannerUrl())
                             .targetId(business.getBusinessId())
                             .targetType("SHOP")
-                            .type("SYSTEM")
+                            .type("SHOP")
+                            .metadataJson(shopMeta)
                             .sendPush(true)
-                            .deepLink("/shop/account")
+                            .deepLink(shopDeepLink)
                             .build();
-                    kafkaTemplate.send(KafkaTopics.NOTIFICATION_TOPIC, business.getUserId(), notif);
+                    kafkaTemplate.send(KafkaTopics.NOTIFICATION_EVENTS, business.getUserId(), notif);
 
                     // Direct REST call fallback to Notification-Service
                     try {
@@ -122,11 +132,13 @@ public class ShopKafkaProducer {
                         req.put("userId", business.getUserId());
                         req.put("title", "Shop Created 🎉");
                         req.put("message", "Congratulations! Your shop '" + business.getBusinessName() + "' was created successfully.");
+                        req.put("imageUrl", business.getBannerUrl());
                         req.put("targetId", business.getBusinessId());
                         req.put("targetType", "SHOP");
                         req.put("type", "SHOP");
+                        req.put("metadataJson", shopMeta);
                         req.put("sendPush", true);
-                        req.put("deepLink", "/shop/account");
+                        req.put("deepLink", shopDeepLink);
 
                         restTemplate.postForEntity("http://notification-service-notification-service.platform.svc.cluster.local:8087/api/notifications/internal-api/notifications", req, java.util.Map.class);
                         log.info("Sent Shop Created notification via REST fallback to Notification-Service for userId={}", business.getUserId());
@@ -157,8 +169,8 @@ public class ShopKafkaProducer {
                         .businessName(business.getBusinessName())
                         .mobileNumber(business.getMobileNumber())
                         .slug(business.getSlug())
-                        .logoUrl(null)
-                        .bannerUrl(null)
+                        .logoUrl(business.getBannerUrl())
+                        .bannerUrl(business.getBannerUrl())
                         .changes(changes)
                         .build();
 
@@ -189,8 +201,8 @@ public class ShopKafkaProducer {
                                 .businessId(business.getBusinessId())
                                 .userId(business.getUserId())
                                 .businessName(business.getBusinessName())
-                                .logoUrl(null)
-                                .bannerUrl(null)
+                                .logoUrl(business.getBannerUrl())
+                                .bannerUrl(business.getBannerUrl())
                                 .previousStatus(previousStatus)
                                 .businessStatus(
                                         business.getBusinessStatus() != null
@@ -233,5 +245,51 @@ public class ShopKafkaProducer {
                 log.error("Failed to publish BusinessDeletedEvent for businessId={}: {}", business.getBusinessId(), e.getMessage());
             }
         });
+    }
+
+    public void publishBusinessFollowed(Business business, String followerUserId, String followerName) {
+        if (business == null || business.getUserId() == null || business.getUserId().isBlank()) {
+            return;
+        }
+        CompletableFuture.runAsync(() -> {
+            try {
+                String resolvedName = (followerName != null && !followerName.isBlank())
+                        ? followerName
+                        : "Someone";
+                String shopName = (business.getBusinessName() != null && !business.getBusinessName().isBlank())
+                        ? business.getBusinessName()
+                        : "your shop";
+                String shopDeepLink = "/shop/" + business.getBusinessId();
+                String metadataJson = "{\"eventType\":\"FOLLOW\",\"senderId\":\""
+                        + escapeJson(followerUserId)
+                        + "\",\"senderName\":\"" + escapeJson(resolvedName)
+                        + "\",\"shopId\":\"" + escapeJson(business.getBusinessId())
+                        + "\",\"businessName\":\"" + escapeJson(shopName)
+                        + "\",\"bannerUrl\":\"" + escapeJson(business.getBannerUrl()) + "\"}";
+
+                com.locato.dto.NotificationEvent notif = com.locato.dto.NotificationEvent.builder()
+                        .userId(business.getUserId())
+                        .title("New Follower 👋")
+                        .message(resolvedName + " started following '" + shopName + "'.")
+                        .imageUrl(business.getBannerUrl())
+                        .targetId(business.getBusinessId())
+                        .targetType("SHOP")
+                        .type("FOLLOW")
+                        .metadataJson(metadataJson)
+                        .sendPush(true)
+                        .deepLink(shopDeepLink)
+                        .build();
+
+                kafkaTemplate.send(KafkaTopics.NOTIFICATION_EVENTS, business.getUserId(), notif);
+                log.info("Published FOLLOW notification for businessId={} to owner userId={}", business.getBusinessId(), business.getUserId());
+            } catch (Exception e) {
+                log.error("Failed to publish follow notification for businessId={}: {}", business.getBusinessId(), e.getMessage());
+            }
+        });
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) return "";
+        return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }

@@ -17,6 +17,8 @@ import com.locato.constants.events.businessoperation.DocumentRejectedEvent;
 import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
 import com.locato.constants.events.businessoperation.VerificationRejectedEvent;
 import com.locato.constants.events.businessoperation.VerificationReuploadRequiredEvent;
+import com.locato.constants.events.order.OrderEventType;
+import com.locato.constants.events.order.OrderStatusEvent;
 import com.locato.constants.events.product.ProductCreatedEvent;
 import com.locato.constants.events.product.ProductDeletedEvent;
 import com.locato.constants.events.product.ProductUpdatedEvent;
@@ -352,11 +354,11 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getBusinessName(),
-                event.getLogoUrl(),
-                event.getBannerUrl(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getLogoUrl()),
+                escapeJson(event.getBannerUrl()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -373,6 +375,7 @@ public class NotificationServiceImpl
                         .imageUrl(event.getLogoUrl())
                         .metadataJson(metadataJson)
                         .type(NotificationType.SHOP)
+                        .deepLink("/shop/" + event.getBusinessId())
                         .sendPush(true)
                         .build();
 
@@ -393,12 +396,12 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getBusinessName(),
-                event.getLogoUrl(),
-                event.getBannerUrl(),
-                event.getChanges(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getLogoUrl()),
+                escapeJson(event.getBannerUrl()),
+                escapeJson(event.getChanges() != null ? event.getChanges().toString() : ""),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -415,6 +418,7 @@ public class NotificationServiceImpl
                         .imageUrl(event.getLogoUrl())
                         .metadataJson(metadataJson)
                         .type(NotificationType.SHOP)
+                        .deepLink("/shop/" + event.getBusinessId())
                         .sendPush(true)
                         .build();
 
@@ -434,11 +438,11 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getBusinessName(),
-                event.getPreviousStatus(),
-                event.getBusinessStatus(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getPreviousStatus() != null ? event.getPreviousStatus().toString() : ""),
+                escapeJson(event.getBusinessStatus() != null ? event.getBusinessStatus().toString() : ""),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -459,6 +463,7 @@ public class NotificationServiceImpl
                         .imageUrl(event.getLogoUrl())
                         .metadataJson(metadataJson)
                         .type(NotificationType.SHOP)
+                        .deepLink("/shop/" + event.getBusinessId())
                         .sendPush(true)
                         .build();
 
@@ -476,9 +481,9 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getBusinessName(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -495,6 +500,7 @@ public class NotificationServiceImpl
                         .imageUrl(event.getLogoUrl())
                         .metadataJson(metadataJson)
                         .type(NotificationType.SHOP)
+                        .deepLink("/account")
                         .sendPush(true)
                         .build();
 
@@ -524,13 +530,13 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getProductName(),
-                event.getProductPrice(),
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getProductName()),
+                escapeJson(event.getProductPrice() != null ? event.getProductPrice().toString() : ""),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -578,14 +584,14 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getProductName(),
-                event.getProductPrice(),
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getChanges(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getProductName()),
+                escapeJson(event.getProductPrice() != null ? event.getProductPrice().toString() : ""),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getChanges() != null ? event.getChanges().toString() : ""),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -630,12 +636,12 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getProductName(),
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getProductName()),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -652,6 +658,7 @@ public class NotificationServiceImpl
                         .imageUrl(imageUrl)
                         .metadataJson(metadataJson)
                         .type(NotificationType.PRODUCT)
+                        .deepLink("/account")
                         .sendPush(true)
                         .build();
 
@@ -673,13 +680,13 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getServiceDescription(),
-                event.getPrice(),
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getServiceDescription()),
+                escapeJson(event.getPrice() != null ? event.getPrice().toString() : ""),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -718,14 +725,14 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getServiceDescription(),
-                event.getPrice(),
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getChanges(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getServiceDescription()),
+                escapeJson(event.getPrice() != null ? event.getPrice().toString() : ""),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getChanges() != null ? event.getChanges().toString() : ""),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -761,11 +768,11 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -782,6 +789,7 @@ public class NotificationServiceImpl
                         .imageUrl(event.getServiceThumbnail())
                         .metadataJson(metadataJson)
                         .type(NotificationType.SERVICE)
+                        .deepLink("/account")
                         .sendPush(true)
                         .build();
 
@@ -803,12 +811,12 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getReelVideo(),
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getReelVideo()),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -846,13 +854,13 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getReelVideo(),
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getChanges(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getReelVideo()),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getChanges() != null ? event.getChanges().toString() : ""),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -889,11 +897,11 @@ public class NotificationServiceImpl
                   "eventId":"%s"
                 }
                 """.formatted(
-                event.getBusinessName(),
-                event.getBusinessLogo(),
-                event.getBusinessBanner(),
-                event.getEventType(),
-                event.getEventId()
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getBusinessBanner()),
+                escapeJson(event.getEventType() != null ? event.getEventType().toString() : ""),
+                escapeJson(event.getEventId() != null ? event.getEventId().toString() : "")
         );
 
         NotificationRequest request =
@@ -910,6 +918,7 @@ public class NotificationServiceImpl
                         .imageUrl(event.getReelThumbnail())
                         .metadataJson(metadataJson)
                         .type(NotificationType.REEL)
+                        .deepLink("/account")
                         .sendPush(true)
                         .build();
 
@@ -928,6 +937,8 @@ public class NotificationServiceImpl
                 .targetId(event.getBusinessId())
                 .targetType("BUSINESS_VERIFICATION")
                 .type(NotificationType.SHOP)
+                .metadataJson("{\"eventType\":\"BUSINESS_VERIFICATION\",\"businessId\":\"" + escapeJson(event.getBusinessId()) + "\"}")
+                .deepLink("/account/verification-dashboard?businessId=" + event.getBusinessId())
                 .sendPush(true)
                 .build();
 
@@ -946,6 +957,8 @@ public class NotificationServiceImpl
                 .targetId(event.getBusinessId())
                 .targetType("BUSINESS_VERIFICATION")
                 .type(NotificationType.SHOP)
+                .metadataJson("{\"eventType\":\"BUSINESS_VERIFICATION\",\"businessId\":\"" + escapeJson(event.getBusinessId()) + "\"}")
+                .deepLink("/account/verification-dashboard?businessId=" + event.getBusinessId())
                 .sendPush(true)
                 .build();
 
@@ -964,6 +977,8 @@ public class NotificationServiceImpl
                 .targetId(event.getBusinessId())
                 .targetType("BUSINESS_VERIFICATION")
                 .type(NotificationType.SHOP)
+                .metadataJson("{\"eventType\":\"BUSINESS_VERIFICATION\",\"businessId\":\"" + escapeJson(event.getBusinessId()) + "\"}")
+                .deepLink("/account/verification-dashboard?businessId=" + event.getBusinessId())
                 .sendPush(true)
                 .build();
 
@@ -982,6 +997,8 @@ public class NotificationServiceImpl
                 .targetId(event.getBusinessId())
                 .targetType("BUSINESS_VERIFICATION")
                 .type(NotificationType.SHOP)
+                .metadataJson("{\"eventType\":\"BUSINESS_VERIFICATION\",\"businessId\":\"" + escapeJson(event.getBusinessId()) + "\"}")
+                .deepLink("/account/verification-dashboard?businessId=" + event.getBusinessId())
                 .sendPush(true)
                 .build();
 
@@ -1000,9 +1017,261 @@ public class NotificationServiceImpl
                 .targetId(event.getBusinessId())
                 .targetType("BUSINESS_VERIFICATION")
                 .type(NotificationType.SHOP)
+                .metadataJson("{\"eventType\":\"BUSINESS_VERIFICATION\",\"businessId\":\"" + escapeJson(event.getBusinessId()) + "\"}")
+                .deepLink("/account/verification-dashboard?businessId=" + event.getBusinessId())
                 .sendPush(true)
                 .build();
 
         createNotification(request);
+    }
+
+    @Override
+    public void handleOrderStatusEvent(OrderStatusEvent event) {
+        if (event == null || event.getOrderId() == null) {
+            return;
+        }
+
+        OrderEventType eventType = event.getEventType();
+        if (eventType == null) {
+            eventType = mapOrderStatusStringToEventType(event.getCurrentStatus());
+        }
+        if (eventType == null) {
+            return;
+        }
+
+        String orderId = event.getOrderId();
+        String shortId = (event.getShortOrderId() != null && !event.getShortOrderId().isBlank())
+                ? event.getShortOrderId()
+                : (orderId.length() > 6 ? orderId.substring(orderId.length() - 6).toUpperCase() : orderId.toUpperCase());
+        String shopName = (event.getBusinessName() != null && !event.getBusinessName().isBlank())
+                ? event.getBusinessName()
+                : "Shop";
+        String itemsSummary = (event.getItemsSummary() != null && !event.getItemsSummary().isBlank())
+                ? event.getItemsSummary()
+                : "Order items";
+        String totalStr = event.getTotalAmount() != null
+                ? event.getTotalAmount().stripTrailingZeros().toPlainString()
+                : (event.getSubtotal() != null ? event.getSubtotal().stripTrailingZeros().toPlainString() : "0");
+        String deliveryFeeStr = event.getDeliveryFee() != null
+                ? event.getDeliveryFee().stripTrailingZeros().toPlainString()
+                : "0";
+        String fulfillment = event.getFulfillmentType() != null ? event.getFulfillmentType().toUpperCase() : "HOME_DELIVERY";
+        boolean isSelfPickup = "SELF_PICKUP".equals(fulfillment)
+                || "PICKUP".equals(fulfillment)
+                || "STORE_PICKUP".equals(fulfillment);
+        String fulfillmentLabel = isSelfPickup ? "Self Pickup" : "Home Delivery";
+
+        String customerTitle;
+        String customerMessage;
+        String shopkeeperTitle;
+        String shopkeeperMessage;
+
+        switch (eventType) {
+            case ORDER_CREATED -> {
+                customerTitle = "Order Placed 🛒";
+                customerMessage = "Your " + fulfillmentLabel + " order #" + shortId + " at " + shopName
+                        + " (₹" + totalStr + ") has been placed. Waiting for shopkeeper confirmation.";
+                shopkeeperTitle = "New Order Received 🔔";
+                shopkeeperMessage = "New " + fulfillmentLabel + " order #" + shortId + " (" + itemsSummary
+                        + ", ₹" + totalStr + "). Tap to accept or reject!";
+            }
+            case ORDER_ACCEPTED -> {
+                customerTitle = "Order Accepted ✅";
+                customerMessage = isSelfPickup
+                        ? shopName + " accepted your pickup order #" + shortId + " (Total: ₹" + totalStr + ")."
+                        : shopName + " accepted your order #" + shortId + ". Delivery charges will be confirmed before payment.";
+                shopkeeperTitle = "Order #" + shortId + " Accepted";
+                shopkeeperMessage = isSelfPickup
+                        ? "You accepted pickup order #" + shortId + ". Confirm payment and start preparing."
+                        : "You accepted order #" + shortId + ". Add delivery charges in receipt if needed and confirm payment.";
+            }
+            case ORDER_DETAILS_UPDATED -> {
+                customerTitle = "Order Bill Updated 🧾";
+                customerMessage = shopName + " updated order #" + shortId + " (Delivery Fee: ₹" + deliveryFeeStr
+                        + ", Grand Total: ₹" + totalStr + "). Please review and confirm before payment.";
+                shopkeeperTitle = "Order #" + shortId + " Bill Updated";
+                shopkeeperMessage = "Updated receipt for order #" + shortId + " (Delivery Fee: ₹" + deliveryFeeStr
+                        + ", Grand Total: ₹" + totalStr + ") sent to customer.";
+            }
+            case ORDER_PAYMENT_CONFIRMED -> {
+                customerTitle = "Payment Confirmed 💳";
+                customerMessage = "Your payment of ₹" + totalStr + " is confirmed by " + shopName
+                        + " for order #" + shortId + ". Preparing your order next!";
+                shopkeeperTitle = "Payment Confirmed (#" + shortId + ") 💰";
+                shopkeeperMessage = "Payment confirmed for order #" + shortId + " (₹" + totalStr
+                        + "). Proceed to prepare the items!";
+            }
+            case ORDER_PREPARING -> {
+                customerTitle = "Order Preparing 👨‍🍳";
+                customerMessage = shopName + " is now preparing your order #" + shortId + ".";
+                shopkeeperTitle = "Preparing Order #" + shortId;
+                shopkeeperMessage = "Order #" + shortId + " is marked as Preparing. Mark Ready once packed.";
+            }
+            case ORDER_READY -> {
+                if (isSelfPickup) {
+                    customerTitle = "Ready for Pickup 🛍️";
+                    customerMessage = "Your order #" + shortId + " is ready at " + shopName + "! You can pick it up now.";
+                    shopkeeperTitle = "Order #" + shortId + " Ready for Pickup 📦";
+                    shopkeeperMessage = "Order #" + shortId + " is ready for customer pickup. Mark Handed Over once collected.";
+                } else {
+                    customerTitle = "Order Packed & Ready 📦";
+                    customerMessage = "Your order #" + shortId + " is packed and ready for dispatch from " + shopName + ".";
+                    shopkeeperTitle = "Order #" + shortId + " Ready for Dispatch 📦";
+                    shopkeeperMessage = "Order #" + shortId + " is packed and ready. Dispatch or assign courier now!";
+                }
+            }
+            case ORDER_DISPATCHED -> {
+                String partnerSuffix = (event.getDeliveryPartner() != null && !event.getDeliveryPartner().isBlank())
+                        ? " via " + event.getDeliveryPartner() : "";
+                String trackingSuffix = (event.getTrackingId() != null && !event.getTrackingId().isBlank())
+                        ? " (Tracking: " + event.getTrackingId() + ")" : "";
+                customerTitle = "Order Dispatched 🛵";
+                customerMessage = "Your order #" + shortId + " from " + shopName + " has been dispatched"
+                        + partnerSuffix + trackingSuffix + ".";
+                shopkeeperTitle = "Order #" + shortId + " Dispatched 🛵";
+                shopkeeperMessage = "Order #" + shortId + " has been dispatched" + partnerSuffix + trackingSuffix + ".";
+            }
+            case ORDER_OUT_FOR_DELIVERY -> {
+                String partner = (event.getDeliveryPartner() != null && !event.getDeliveryPartner().isBlank())
+                        ? event.getDeliveryPartner() : "delivery partner";
+                String trackingInfo = (event.getTrackingId() != null && !event.getTrackingId().isBlank())
+                        ? " • Tracking: " + event.getTrackingId() : "";
+                String etaInfo = (event.getEstimatedDeliveryTime() != null && !event.getEstimatedDeliveryTime().isBlank())
+                        ? " • ETA: " + event.getEstimatedDeliveryTime() : "";
+                customerTitle = "Out for Delivery 🛵";
+                customerMessage = "Your order #" + shortId + " from " + shopName + " is on the way via "
+                        + partner + trackingInfo + etaInfo + ".";
+                shopkeeperTitle = "Order #" + shortId + " Out for Delivery 🛵";
+                shopkeeperMessage = "Order #" + shortId + " is out for delivery via " + partner + trackingInfo + ".";
+            }
+            case ORDER_DELIVERED -> {
+                customerTitle = "Order Delivered 🎉";
+                customerMessage = "Your order #" + shortId + " from " + shopName
+                        + " has been delivered successfully. Thank you for shopping!";
+                shopkeeperTitle = "Order #" + shortId + " Delivered ✅";
+                shopkeeperMessage = "Order #" + shortId + " (₹" + totalStr + ") has been delivered successfully!";
+            }
+            case ORDER_REJECTED -> {
+                customerTitle = "Order Rejected ❌";
+                customerMessage = "Sorry, " + shopName + " could not accept your order #" + shortId + ".";
+                shopkeeperTitle = "Order #" + shortId + " Rejected";
+                shopkeeperMessage = "You rejected order #" + shortId + ".";
+            }
+            case ORDER_CANCELLED -> {
+                customerTitle = "Order Cancelled ❌";
+                customerMessage = "Order #" + shortId + " with " + shopName + " has been cancelled.";
+                shopkeeperTitle = "Order #" + shortId + " Cancelled ❌";
+                shopkeeperMessage = "Order #" + shortId + " (" + itemsSummary + ") has been cancelled.";
+            }
+            default -> {
+                return;
+            }
+        }
+
+        if (event.getCustomerId() != null && !event.getCustomerId().isBlank()) {
+            String customerMeta = buildOrderMetadataJson(event, eventType, "CUSTOMER");
+            NotificationRequest customerReq = NotificationRequest.builder()
+                    .userId(event.getCustomerId())
+                    .title(customerTitle)
+                    .message(customerMessage)
+                    .imageUrl(event.getBusinessLogo())
+                    .targetId(orderId)
+                    .targetType("ORDER")
+                    .type(NotificationType.ORDER)
+                    .sendPush(true)
+                    .metadataJson(customerMeta)
+                    .deepLink("/orders/" + orderId + "?tab=buying")
+                    .build();
+            createNotification(customerReq);
+        }
+
+        if (event.getBusinessOwnerId() != null && !event.getBusinessOwnerId().isBlank()) {
+            String ownerMeta = buildOrderMetadataJson(event, eventType, "SHOPKEEPER");
+            NotificationRequest ownerReq = NotificationRequest.builder()
+                    .userId(event.getBusinessOwnerId())
+                    .title(shopkeeperTitle)
+                    .message(shopkeeperMessage)
+                    .imageUrl(event.getBusinessLogo())
+                    .targetId(orderId)
+                    .targetType("ORDER")
+                    .type(NotificationType.ORDER)
+                    .sendPush(true)
+                    .metadataJson(ownerMeta)
+                    .deepLink("/orders/" + orderId + "?tab=selling")
+                    .build();
+            createNotification(ownerReq);
+        } else {
+            log.warn("Skipping shopkeeper notification for orderId={} because businessOwnerId is missing", orderId);
+        }
+    }
+
+    private OrderEventType mapOrderStatusStringToEventType(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        return switch (status.toUpperCase()) {
+            case "REQUESTED" -> OrderEventType.ORDER_CREATED;
+            case "ACCEPTED" -> OrderEventType.ORDER_ACCEPTED;
+            case "PAYMENT_CONFIRMED" -> OrderEventType.ORDER_PAYMENT_CONFIRMED;
+            case "PREPARING" -> OrderEventType.ORDER_PREPARING;
+            case "READY" -> OrderEventType.ORDER_READY;
+            case "DISPATCHED" -> OrderEventType.ORDER_DISPATCHED;
+            case "OUT_FOR_DELIVERY" -> OrderEventType.ORDER_OUT_FOR_DELIVERY;
+            case "DELIVERED" -> OrderEventType.ORDER_DELIVERED;
+            case "REJECTED" -> OrderEventType.ORDER_REJECTED;
+            case "CANCELLED" -> OrderEventType.ORDER_CANCELLED;
+            default -> null;
+        };
+    }
+
+    private String buildOrderMetadataJson(OrderStatusEvent event, OrderEventType eventType, String recipientRole) {
+        return """
+                {
+                  "orderId":"%s",
+                  "shortOrderId":"%s",
+                  "businessId":"%s",
+                  "shopId":"%s",
+                  "shopName":"%s",
+                  "shopLogo":"%s",
+                  "previousStatus":"%s",
+                  "currentStatus":"%s",
+                  "fulfillmentType":"%s",
+                  "deliveryFee":"%s",
+                  "totalAmount":"%s",
+                  "trackingId":"%s",
+                  "deliveryPartner":"%s",
+                  "recipientRole":"%s",
+                  "eventType":"%s",
+                  "eventId":"%s"
+                }
+                """.formatted(
+                escapeJson(event.getOrderId()),
+                escapeJson(event.getShortOrderId()),
+                escapeJson(event.getBusinessId()),
+                escapeJson(event.getBusinessId()),
+                escapeJson(event.getBusinessName()),
+                escapeJson(event.getBusinessLogo()),
+                escapeJson(event.getPreviousStatus()),
+                escapeJson(event.getCurrentStatus()),
+                escapeJson(event.getFulfillmentType()),
+                event.getDeliveryFee() != null ? event.getDeliveryFee().toPlainString() : "0",
+                event.getTotalAmount() != null ? event.getTotalAmount().toPlainString() : "0",
+                escapeJson(event.getTrackingId()),
+                escapeJson(event.getDeliveryPartner()),
+                escapeJson(recipientRole),
+                eventType != null ? eventType.name() : "",
+                event.getEventId() != null ? event.getEventId().toString() : ""
+        );
+    }
+
+    private String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r");
     }
 }

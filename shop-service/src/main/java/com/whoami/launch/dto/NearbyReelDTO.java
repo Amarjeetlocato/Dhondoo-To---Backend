@@ -17,4 +17,7 @@ public class NearbyReelDTO {
     private String reelDescription;
 
     private Double distance;
+
+    private String reelThumbnail;
+    private String reelTitle;
 }

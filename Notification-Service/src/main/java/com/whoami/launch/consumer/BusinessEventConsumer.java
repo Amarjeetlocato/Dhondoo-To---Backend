@@ -54,6 +54,7 @@ public class BusinessEventConsumer {
             String businessName = map.get("businessName") != null ? map.get("businessName").toString() : "Your Shop";
             String businessId = map.get("businessId") != null ? map.get("businessId").toString() : null;
             if (userId != null) {
+                String shopDeepLink = (businessId != null && !businessId.isBlank()) ? "/shop/" + businessId : "/account";
                 if ("BUSINESS_CREATED".equals(eventType) || "SHOP_CREATED".equals(eventType)) {
                     notificationService.createNotification(
                             com.whoami.launch.dto.NotificationRequest.builder()
@@ -64,7 +65,7 @@ public class BusinessEventConsumer {
                                     .targetType("SHOP")
                                     .type(com.whoami.launch.enums.NotificationType.SHOP)
                                     .sendPush(true)
-                                    .deepLink("/shop/account")
+                                    .deepLink(shopDeepLink)
                                     .build()
                     );
                 } else if ("BUSINESS_STATUS_CHANGED".equals(eventType)) {
@@ -80,7 +81,7 @@ public class BusinessEventConsumer {
                                     .targetType("SHOP")
                                     .type(com.whoami.launch.enums.NotificationType.SHOP)
                                     .sendPush(true)
-                                    .deepLink("/shop/account")
+                                    .deepLink(shopDeepLink)
                                     .build()
                     );
                 } else if ("BUSINESS_DELETED".equals(eventType)) {
@@ -93,7 +94,7 @@ public class BusinessEventConsumer {
                                     .targetType("SHOP")
                                     .type(com.whoami.launch.enums.NotificationType.SHOP)
                                     .sendPush(true)
-                                    .deepLink("/shop/account")
+                                    .deepLink("/account")
                                     .build()
                     );
                 }
@@ -111,16 +112,29 @@ public class BusinessEventConsumer {
     	        ChatNotificationEvent event) {
 
         if (event != null && event.getReceiverId() != null) {
+            String title = (event.getSenderName() != null && !event.getSenderName().isBlank())
+                    ? "Message from " + event.getSenderName() + " 💬"
+                    : "New Chat Message 💬";
+            String convId = event.getConversationId();
+            String senderId = event.getSenderId() != null ? event.getSenderId().replace("\"", "\\\"") : "";
+            String senderName = event.getSenderName() != null ? event.getSenderName().replace("\"", "\\\"") : "";
+            String chatMeta = "{\"eventType\":\"CHAT_MESSAGE\",\"senderId\":\""
+                    + senderId
+                    + "\",\"senderName\":\""
+                    + senderName
+                    + "\"}";
+
             com.whoami.launch.dto.NotificationRequest request = com.whoami.launch.dto.NotificationRequest.builder()
                     .userId(event.getReceiverId())
-                    .title("New Chat Message 💬")
+                    .title(title)
                     .message(event.getMessagePreview() != null ? event.getMessagePreview() : "You have a new message")
                     .imageUrl(event.getSenderImage())
-                    .targetId(event.getConversationId())
+                    .targetId(convId)
                     .targetType("CHAT")
                     .type(com.whoami.launch.enums.NotificationType.CHAT)
+                    .metadataJson(chatMeta)
                     .sendPush(true)
-                    .deepLink("/chat/" + event.getConversationId())
+                    .deepLink(convId != null && !convId.isBlank() ? "/chat/detail/" + convId : "/chat")
                     .build();
 
             notificationService.createNotification(request);

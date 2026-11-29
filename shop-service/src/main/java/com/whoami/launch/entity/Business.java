@@ -16,7 +16,13 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "businesses")
+@Table(
+        name = "businesses",
+        indexes = {
+                @Index(name = "idx_businesses_lat_lng", columnList = "latitude, longitude"),
+                @Index(name = "idx_businesses_status", columnList = "businessStatus")
+        }
+)
 @Data
 @AllArgsConstructor
 @NoArgsConstructor

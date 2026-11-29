@@ -52,7 +52,7 @@ public class ReelEventConsumer {
                                     .targetType("REEL")
                                     .type(com.whoami.launch.enums.NotificationType.REEL)
                                     .sendPush(true)
-                                    .deepLink("/shop/account")
+                                    .deepLink("/account")
                                     .build()
                     );
                 } else if ("REEL_UPDATED".equals(eventType)) {

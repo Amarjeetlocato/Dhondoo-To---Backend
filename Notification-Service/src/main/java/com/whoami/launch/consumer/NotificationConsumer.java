@@ -32,13 +32,7 @@ public class NotificationConsumer {
         log.info("NotificationConsumer received payload: {}", event != null ? event.getClass().getSimpleName() : "null");
 
         if (event instanceof NotificationEvent ne) {
-            NotificationType type = NotificationType.SYSTEM;
-            if (ne.getType() != null) {
-                try {
-                    type = NotificationType.valueOf(ne.getType().toUpperCase());
-                } catch (Exception ignored) {
-                }
-            }
+            NotificationType type = resolveNotificationType(ne.getType());
 
             NotificationRequest request = NotificationRequest.builder()
                     .userId(ne.getUserId())
@@ -74,16 +68,27 @@ public class NotificationConsumer {
             notificationService.createNotification(request);
 
         } else if (event instanceof ChatNotificationEvent ce) {
+            String senderTitle = (ce.getSenderName() != null && !ce.getSenderName().isBlank())
+                    ? "Message from " + ce.getSenderName() + " 💬"
+                    : "New Chat Message 💬";
+            String convId = ce.getConversationId();
+            String chatMeta = "{\"eventType\":\"CHAT_MESSAGE\",\"senderId\":\""
+                    + (ce.getSenderId() != null ? ce.getSenderId().replace("\"", "\\\"") : "")
+                    + "\",\"senderName\":\""
+                    + (ce.getSenderName() != null ? ce.getSenderName().replace("\"", "\\\"") : "")
+                    + "\"}";
+
             NotificationRequest request = NotificationRequest.builder()
                     .userId(ce.getReceiverId())
-                    .title("New Chat Message 💬")
-                    .message(ce.getMessagePreview())
+                    .title(senderTitle)
+                    .message(ce.getMessagePreview() != null ? ce.getMessagePreview() : "You have a new message")
                     .imageUrl(ce.getSenderImage())
-                    .targetId(ce.getConversationId())
+                    .targetId(convId)
                     .targetType("CHAT")
                     .type(NotificationType.CHAT)
                     .sendPush(true)
-                    .deepLink("/chat/" + ce.getConversationId())
+                    .metadataJson(chatMeta)
+                    .deepLink(convId != null && !convId.isBlank() ? "/chat/detail/" + convId : "/chat")
                     .build();
 
             notificationService.createNotification(request);
@@ -101,12 +106,10 @@ public class NotificationConsumer {
                     String targetType = map.get("targetType") != null ? map.get("targetType").toString() : null;
                     String imageUrl = map.get("imageUrl") != null ? map.get("imageUrl").toString() : null;
                     String deepLink = map.get("deepLink") != null ? map.get("deepLink").toString() : null;
+                    String metadataJson = map.get("metadataJson") != null ? map.get("metadataJson").toString() : null;
+                    String actionsJson = map.get("actionsJson") != null ? map.get("actionsJson").toString() : null;
                     String typeStr = map.get("type") != null ? map.get("type").toString() : "SYSTEM";
-                    NotificationType type = NotificationType.SYSTEM;
-                    try {
-                        type = NotificationType.valueOf(typeStr.toUpperCase());
-                    } catch (Exception ignored) {
-                    }
+                    NotificationType type = resolveNotificationType(typeStr);
 
                     Boolean sendPush = true;
                     if (map.containsKey("sendPush")) {
@@ -123,6 +126,8 @@ public class NotificationConsumer {
                             .targetType(targetType)
                             .type(type)
                             .sendPush(sendPush)
+                            .metadataJson(metadataJson)
+                            .actionsJson(actionsJson)
                             .deepLink(deepLink)
                             .build();
 
@@ -143,12 +148,10 @@ public class NotificationConsumer {
                     String targetType = root.has("targetType") ? root.get("targetType").asText() : null;
                     String imageUrl = root.has("imageUrl") ? root.get("imageUrl").asText() : null;
                     String deepLink = root.has("deepLink") ? root.get("deepLink").asText() : null;
+                    String metadataJson = root.has("metadataJson") ? root.get("metadataJson").asText() : null;
+                    String actionsJson = root.has("actionsJson") ? root.get("actionsJson").asText() : null;
                     String typeStr = root.has("type") ? root.get("type").asText() : "SYSTEM";
-                    NotificationType type = NotificationType.SYSTEM;
-                    try {
-                        type = NotificationType.valueOf(typeStr.toUpperCase());
-                    } catch (Exception ignored) {
-                    }
+                    NotificationType type = resolveNotificationType(typeStr);
                     boolean sendPush = !root.has("sendPush") || root.get("sendPush").asBoolean(true);
 
                     NotificationRequest request = NotificationRequest.builder()
@@ -160,6 +163,8 @@ public class NotificationConsumer {
                             .targetType(targetType)
                             .type(type)
                             .sendPush(sendPush)
+                            .metadataJson(metadataJson)
+                            .actionsJson(actionsJson)
                             .deepLink(deepLink)
                             .build();
 
@@ -169,5 +174,24 @@ public class NotificationConsumer {
                 log.warn("Failed to parse string notification event: {}", e.getMessage());
             }
         }
+    }
+
+    private NotificationType resolveNotificationType(String rawType) {
+        if (rawType == null || rawType.isBlank()) {
+            return NotificationType.SYSTEM;
+        }
+        String upper = rawType.trim().toUpperCase();
+        try {
+            return NotificationType.valueOf(upper);
+        } catch (Exception ignored) {
+        }
+        if (upper.startsWith("ORDER")) return NotificationType.ORDER;
+        if (upper.startsWith("CHAT")) return NotificationType.CHAT;
+        if (upper.startsWith("SHOP") || upper.equals("BUSINESS_VERIFICATION")) return NotificationType.SHOP;
+        if (upper.contains("PRODUCT")) return NotificationType.PRODUCT;
+        if (upper.contains("SERVICE")) return NotificationType.SERVICE;
+        if (upper.contains("REEL")) return NotificationType.REEL;
+        if (upper.contains("FOLLOW")) return NotificationType.FOLLOW;
+        return NotificationType.SYSTEM;
     }
 }

@@ -1,5 +1,6 @@
 package com.whoami.launch.dto;
 
+import com.locato.enums.BusinessStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -21,4 +22,8 @@ public class NearbyBusinessDTO {
     private Double distance;
 
     private String mobileNumber;
+
+    private String bannerUrl;
+    private BusinessStatus businessStatus;
+    private Boolean acceptingOrders;
 }

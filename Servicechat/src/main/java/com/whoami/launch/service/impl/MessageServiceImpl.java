@@ -272,6 +272,13 @@ public class MessageServiceImpl implements MessageService {
             Message message) {
 
         try {
+            if (message.getReceiverId() == null || message.getReceiverId().isBlank()) {
+                return;
+            }
+            if (message.getSenderId() != null && message.getSenderId().equals(message.getReceiverId())) {
+                return;
+            }
+
             ChatNotificationEvent event =
                     new ChatNotificationEvent();
 
@@ -288,14 +295,38 @@ public class MessageServiceImpl implements MessageService {
                                 .getConversationId());
             }
 
-            event.setMessagePreview(
-                    message.getContent() != null ? message.getContent() : "New Message");
+            event.setMessagePreview(resolveMessagePreview(message));
 
             notificationProducer
                     .sendNotification(event);
         } catch (Exception e) {
             System.err.println("⚠️ Notification produce skipped: " + e.getMessage());
         }
+    }
+
+    private String resolveMessagePreview(Message message) {
+        String content = message.getContent();
+        if (content != null && !content.isBlank()) {
+            return content.trim();
+        }
+        MessageType type = message.getMessageType();
+        if (type == null) {
+            return "New Message";
+        }
+        return switch (type) {
+            case IMAGE -> "📷 Photo";
+            case VIDEO -> "🎥 Video";
+            case AUDIO -> "🎵 Audio message";
+            case DOCUMENT, FILE -> message.getFileName() != null && !message.getFileName().isBlank()
+                    ? "📄 " + message.getFileName()
+                    : "📄 Attachment";
+            case PRODUCT -> "🛍️ Shared a product";
+            case SERVICE -> "🛠️ Shared a service";
+            case REEL -> "🎬 Shared a reel";
+            case SHOP -> "🏪 Shared a shop";
+            case ORDER -> "📦 Order update";
+            default -> "New Message";
+        };
     }
 
     @Override

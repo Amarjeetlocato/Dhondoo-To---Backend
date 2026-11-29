@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,8 @@ public interface ReelRepository
         extends JpaRepository<Reel, Long> {
 
     List<Reel> findByBusinessId(String businessId);
+
+    List<Reel> findByBusinessIdIn(Collection<String> businessIds);
 
     List<Reel> findByReelDescriptionContaining(String description);
 

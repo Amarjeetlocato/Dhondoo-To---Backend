@@ -98,6 +98,33 @@ public class LocationController {
         );
     }
 
+    // ================= CREATE / UPSERT USER LOCATION =================
+
+    @PostMapping
+    public ResponseEntity<Location> upsertLocationBody(
+            @RequestBody Location locationDetails) {
+
+        Location saved = locationService.upsertUserLocation(
+                locationDetails.getUserId(),
+                locationDetails.getLatitude(),
+                locationDetails.getLongitude()
+        );
+        return ResponseEntity.ok(saved);
+    }
+
+    @PutMapping("/user/{userId}")
+    public ResponseEntity<Location> upsertUserLocation(
+            @PathVariable String userId,
+            @RequestBody Location locationDetails) {
+
+        Location saved = locationService.upsertUserLocation(
+                userId,
+                locationDetails.getLatitude(),
+                locationDetails.getLongitude()
+        );
+        return ResponseEntity.ok(saved);
+    }
+
     // ================= UPDATE =================
 
     @PutMapping("/{locationId}")

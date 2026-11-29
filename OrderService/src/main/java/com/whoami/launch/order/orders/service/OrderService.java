@@ -55,4 +55,9 @@ public interface OrderService {
             String businessId,
             com.whoami.launch.order.orders.dto.UpdateOrderDetailsRequest request
     );
+
+    OrderResponse createManualReceiptOrder(
+            String businessId,
+            com.whoami.launch.order.orders.dto.CreateReceiptOrderRequest request
+    );
 }

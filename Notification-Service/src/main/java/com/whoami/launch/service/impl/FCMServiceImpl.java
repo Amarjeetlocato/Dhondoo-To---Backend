@@ -1,11 +1,18 @@
 package com.whoami.launch.service.impl;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.firebase.messaging.AndroidConfig;
+import com.google.firebase.messaging.ApnsConfig;
+import com.google.firebase.messaging.Aps;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.Message;
 import com.google.firebase.messaging.MulticastMessage;
@@ -21,6 +28,8 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 @ConditionalOnBean(FirebaseMessaging.class)
 public class FCMServiceImpl implements FCMService {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final FirebaseMessaging firebaseMessaging;
     private final DeviceTokenService deviceTokenService;
@@ -60,6 +69,7 @@ public class FCMServiceImpl implements FCMService {
 
                     sendPushNotificationToToken(
                             token.getDeviceToken(),
+                            token.getDeviceType(),
                             notification
                     );
                 }
@@ -83,109 +93,55 @@ public class FCMServiceImpl implements FCMService {
     public void sendPushNotificationToToken(
             String deviceToken,
             NotificationResponse notification) {
+        sendPushNotificationToToken(deviceToken, "ANDROID", notification);
+    }
+
+    private void sendPushNotificationToToken(
+            String deviceToken,
+            String deviceType,
+            NotificationResponse notification) {
 
         try {
+            Map<String, String> dataPayload = buildDataPayload(notification);
+            boolean isWebOrIos = "WEB".equalsIgnoreCase(deviceType) || "IOS".equalsIgnoreCase(deviceType);
 
-            Message message =
-                    Message.builder()
+            Message.Builder builder = Message.builder()
+                    .putAllData(dataPayload)
+                    .setAndroidConfig(
+                            AndroidConfig.builder()
+                                    .setPriority(AndroidConfig.Priority.HIGH)
+                                    .build()
+                    )
+                    .setToken(deviceToken);
 
-                            .setNotification(
-                                    Notification.builder()
-                                            .setTitle(
-                                                    notification.getTitle()
-                                            )
-                                            .setBody(
-                                                    notification.getMessage()
-                                            )
-                                            .build()
-                            )
+            // IMPORTANT: For Android mobile apps using AwesomeNotifications, omit top-level
+            // Notification block so firebaseMessagingBackgroundHandler renders Rich UI
+            // (BigPicture, LargeIcon, Messaging, Quick Actions) in background & terminated states.
+            if (isWebOrIos) {
+                Notification.Builder notifBuilder = Notification.builder()
+                        .setTitle(notification.getTitle())
+                        .setBody(notification.getMessage());
+                String imageUrl = nonEmpty(notification.getImageUrl());
+                if (imageUrl != null && imageUrl.startsWith("http")) {
+                    notifBuilder.setImage(imageUrl);
+                }
+                builder.setNotification(notifBuilder.build());
+                if ("IOS".equalsIgnoreCase(deviceType)) {
+                    builder.setApnsConfig(
+                            ApnsConfig.builder()
+                                    .setAps(Aps.builder().setMutableContent(true).setSound("default").build())
+                                    .build()
+                    );
+                }
+            }
 
-                            .putData(
-                                    "title",
-                                    notification.getTitle() != null
-                                            ? notification.getTitle()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "body",
-                                    notification.getMessage() != null
-                                            ? notification.getMessage()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "notificationId",
-                                    notification.getNotificationId() != null
-                                            ? notification.getNotificationId()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "imageUrl",
-                                    notification.getImageUrl() != null
-                                            ? notification.getImageUrl()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "targetId",
-                                    notification.getTargetId() != null
-                                            ? notification.getTargetId()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "targetType",
-                                    notification.getTargetType() != null
-                                            ? notification.getTargetType()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "type",
-                                    notification.getType() != null
-                                            ? notification.getType().toString()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "metadataJson",
-                                    notification.getMetadataJson() != null
-                                            ? notification.getMetadataJson()
-                                            : "{}"
-                            )
-
-                            .putData(
-                                    "actionsJson",
-                                    notification.getActionsJson() != null
-                                            ? notification.getActionsJson()
-                                            : "[]"
-                            )
-
-                            .putData(
-                                    "deepLink",
-                                    notification.getDeepLink() != null
-                                            ? notification.getDeepLink()
-                                            : ""
-                            )
-
-                            .setAndroidConfig(
-                                    com.google.firebase.messaging.AndroidConfig.builder()
-                                            .setPriority(com.google.firebase.messaging.AndroidConfig.Priority.HIGH)
-                                            .build()
-                            )
-
-                            .setToken(deviceToken)
-                            .build();
-
-            String messageId =
-                    firebaseMessaging.send(message);
+            String messageId = firebaseMessaging.send(builder.build());
 
             log.info(
                     "Successfully sent notification. " +
-                    "notificationId={}, messageId={}, token={}",
+                    "notificationId={}, deviceType={}, messageId={}, token={}",
                     notification.getNotificationId(),
+                    deviceType,
                     messageId,
                     deviceToken
             );
@@ -231,17 +187,22 @@ public class FCMServiceImpl implements FCMService {
                     return false;
                 }
 
-                List<String> tokens =
-                        deviceTokens.stream()
-                                .map(token ->
-                                        token.getDeviceToken()
-                                )
-                                .toList();
+                List<String> mobileAndroidTokens = deviceTokens.stream()
+                        .filter(t -> !"WEB".equalsIgnoreCase(t.getDeviceType()) && !"IOS".equalsIgnoreCase(t.getDeviceType()))
+                        .map(t -> t.getDeviceToken())
+                        .toList();
 
-                sendMulticastNotification(
-                        tokens,
-                        notification
-                );
+                List<String> webOrIosTokens = deviceTokens.stream()
+                        .filter(t -> "WEB".equalsIgnoreCase(t.getDeviceType()) || "IOS".equalsIgnoreCase(t.getDeviceType()))
+                        .map(t -> t.getDeviceToken())
+                        .toList();
+
+                if (!mobileAndroidTokens.isEmpty()) {
+                    sendMulticastNotification(mobileAndroidTokens, notification, false);
+                }
+                if (!webOrIosTokens.isEmpty()) {
+                    sendMulticastNotification(webOrIosTokens, notification, true);
+                }
 
                 return true;
 
@@ -259,101 +220,36 @@ public class FCMServiceImpl implements FCMService {
 
     private void sendMulticastNotification(
             List<String> deviceTokens,
-            NotificationResponse notification) {
+            NotificationResponse notification,
+            boolean includeNotificationBlock) {
 
         try {
+            Map<String, String> dataPayload = buildDataPayload(notification);
 
             MulticastMessage.Builder builder =
                     MulticastMessage.builder()
-
-                            .setNotification(
-                                    Notification.builder()
-                                            .setTitle(
-                                                    notification.getTitle()
-                                            )
-                                            .setBody(
-                                                    notification.getMessage()
-                                            )
+                            .putAllData(dataPayload)
+                            .setAndroidConfig(
+                                    AndroidConfig.builder()
+                                            .setPriority(AndroidConfig.Priority.HIGH)
                                             .build()
-                            )
-
-                            .putData(
-                                    "title",
-                                    notification.getTitle() != null
-                                            ? notification.getTitle()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "body",
-                                    notification.getMessage() != null
-                                            ? notification.getMessage()
-                                            : ""
-                            )
-
-                            .putData(
-                                    "notificationId",
-                                    notification.getNotificationId() == null
-                                            ? ""
-                                            : notification.getNotificationId()
-                            )
-
-                            .putData(
-                                    "imageUrl",
-                                    notification.getImageUrl() == null
-                                            ? ""
-                                            : notification.getImageUrl()
-                            )
-
-                            .putData(
-                                    "targetId",
-                                    notification.getTargetId() == null
-                                            ? ""
-                                            : notification.getTargetId()
-                            )
-
-                            .putData(
-                                    "targetType",
-                                    notification.getTargetType() == null
-                                            ? ""
-                                            : notification.getTargetType()
-                            )
-
-                            .putData(
-                                    "type",
-                                    notification.getType() == null
-                                            ? ""
-                                            : notification.getType().name()
-                            )
-
-                            .putData(
-                                    "metadataJson",
-                                    notification.getMetadataJson() != null
-                                            ? notification.getMetadataJson()
-                                            : "{}"
-                            )
-
-                            .putData(
-                                    "actionsJson",
-                                    notification.getActionsJson() != null
-                                            ? notification.getActionsJson()
-                                            : "[]"
-                            )
-
-                            .putData(
-                                    "deepLink",
-                                    notification.getDeepLink() != null
-                                            ? notification.getDeepLink()
-                                            : ""
                             );
+
+            if (includeNotificationBlock) {
+                Notification.Builder notifBuilder = Notification.builder()
+                        .setTitle(notification.getTitle())
+                        .setBody(notification.getMessage());
+                String imageUrl = nonEmpty(notification.getImageUrl());
+                if (imageUrl != null && imageUrl.startsWith("http")) {
+                    notifBuilder.setImage(imageUrl);
+                }
+                builder.setNotification(notifBuilder.build());
+            }
 
             builder.addAllTokens(deviceTokens);
 
-            MulticastMessage message =
-                    builder.build();
-
             var response =
-                    firebaseMessaging.sendMulticast(message);
+                    firebaseMessaging.sendEachForMulticast(builder.build());
 
             log.info(
                     "Multicast notification sent successfully. " +
@@ -394,6 +290,72 @@ public class FCMServiceImpl implements FCMService {
                     e
             );
         }
+    }
+
+    private Map<String, String> buildDataPayload(NotificationResponse notification) {
+        Map<String, String> data = new HashMap<>();
+        String title = notification.getTitle() != null ? notification.getTitle() : "";
+        String body = notification.getMessage() != null ? notification.getMessage() : "";
+        String imageUrl = nonEmpty(notification.getImageUrl());
+        String metadataJson = notification.getMetadataJson() != null ? notification.getMetadataJson() : "{}";
+
+        String largeIcon = null;
+        String bigPicture = imageUrl;
+        String subType = "";
+
+        try {
+            if (!metadataJson.isBlank()) {
+                JsonNode meta = OBJECT_MAPPER.readTree(metadataJson);
+                if (meta != null && meta.isObject()) {
+                    subType = firstText(meta, "eventType", "subType");
+                    largeIcon = nonEmpty(firstText(meta, "shopLogo", "businessLogo", "logoUrl", "senderLogo", "avatarUrl"));
+                    String metaBanner = nonEmpty(firstText(meta, "bannerUrl", "businessBanner", "shopBanner"));
+                    if (bigPicture == null) {
+                        bigPicture = metaBanner;
+                    }
+                    if (largeIcon == null && imageUrl != null) {
+                        largeIcon = imageUrl;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("Could not parse metadataJson for FCM enrichment: {}", e.getMessage());
+        }
+
+        data.put("title", title);
+        data.put("body", body);
+        data.put("message", body);
+        data.put("notificationId", notification.getNotificationId() != null ? notification.getNotificationId() : "");
+        data.put("imageUrl", imageUrl != null ? imageUrl : "");
+        data.put("largeIcon", largeIcon != null ? largeIcon : "");
+        data.put("bigPicture", bigPicture != null ? bigPicture : "");
+        data.put("targetId", notification.getTargetId() != null ? notification.getTargetId() : "");
+        data.put("targetType", notification.getTargetType() != null ? notification.getTargetType() : "");
+        data.put("type", notification.getType() != null ? notification.getType().name() : "SYSTEM");
+        data.put("subType", subType);
+        data.put("metadataJson", metadataJson);
+        data.put("actionsJson", notification.getActionsJson() != null ? notification.getActionsJson() : "[]");
+        data.put("deepLink", notification.getDeepLink() != null ? notification.getDeepLink() : "");
+        return data;
+    }
+
+    private String firstText(JsonNode node, String... keys) {
+        for (String key : keys) {
+            if (node.has(key) && !node.get(key).isNull()) {
+                String val = node.get(key).asText("");
+                if (!val.isBlank() && !"null".equalsIgnoreCase(val)) {
+                    return val.trim();
+                }
+            }
+        }
+        return "";
+    }
+
+    private String nonEmpty(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || "null".equalsIgnoreCase(trimmed)) return null;
+        return trimmed;
     }
 
     @Override

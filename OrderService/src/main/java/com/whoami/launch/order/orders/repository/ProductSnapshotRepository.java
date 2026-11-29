@@ -13,6 +13,9 @@ public interface ProductSnapshotRepository
     Optional<ProductSnapshot> findByProductId(
             String productId);
 
+    Optional<ProductSnapshot> findFirstByBusinessId(
+            String businessId);
+
     void deleteByProductId(
             String productId);
 }

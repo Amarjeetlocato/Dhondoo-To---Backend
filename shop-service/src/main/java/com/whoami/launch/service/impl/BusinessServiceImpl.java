@@ -490,7 +490,7 @@ public class BusinessServiceImpl implements BusinessService {
             String businessId,
             String userId) {
 
-        businessRepository
+        Business business = businessRepository
                 .findByBusinessId(businessId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
@@ -508,6 +508,14 @@ public class BusinessServiceImpl implements BusinessService {
         follower.setUserId(userId);
 
         followerRepository.save(follower);
+
+        if (business.getUserId() != null && !business.getUserId().equals(userId)) {
+            String followerName = customerProfileRepository.findByUserId(userId)
+                    .map(p -> p.getFullName())
+                    .filter(name -> name != null && !name.isBlank())
+                    .orElse("A customer");
+            shopKafkaProducer.publishBusinessFollowed(business, userId, followerName);
+        }
 
         return getFollowStatus(businessId, userId);
     }

@@ -74,7 +74,7 @@ public class ProductEventConsumer {
                                     .targetType("PRODUCT")
                                     .type(com.whoami.launch.enums.NotificationType.PRODUCT)
                                     .sendPush(true)
-                                    .deepLink("/shop/account")
+                                    .deepLink("/account")
                                     .build()
                     );
                 } else if ("PRODUCT_UPDATED".equals(eventType)) {
