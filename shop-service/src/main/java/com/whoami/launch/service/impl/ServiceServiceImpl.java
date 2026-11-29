@@ -142,9 +142,10 @@ public class ServiceServiceImpl implements ServiceService {
                     return state;
                 });
 
+        boolean enforceSubscriptionRestriction = false;
         boolean isSubscriptionActive = accessState.isSubscriptionActive();
 
-        if (!isSubscriptionActive) {
+        if (enforceSubscriptionRestriction && !isSubscriptionActive) {
             boolean attemptingRestrictedChanges =
                     (serviceDetails.getName() != null && !serviceDetails.getName().equals(existingService.getName())) ||
                     (serviceDetails.getDescription() != null && !serviceDetails.getDescription().equals(existingService.getDescription())) ||
@@ -310,7 +311,7 @@ public class ServiceServiceImpl implements ServiceService {
         serviceEventProducer.publishServiceDeleted(
                 ServiceDeletedEvent.builder()
                         .serviceId(service.getServiceId())
-                        .serviceName(service.getServiceName())
+                        .serviceName(service.getName())
                         .serviceThumbnail(service.getThumbnailUrl())
                         .businessId(business.getBusinessId())
                         .businessName(business.getBusinessName())
@@ -337,18 +338,18 @@ public class ServiceServiceImpl implements ServiceService {
                 service.getServiceId(),
                 service.getBusinessId(),
                 businessName,
-                service.getServiceName(),
+                service.getName(),
                 service.getPrice(),
-                service.getServiceDescription(),
+                service.getDescription(),
                 service.getDuration(),
                 service.getOrderType(),
                 service.getSuggestion(),
                 service.getVisibility(),
                 service.getBadges(),
                 service.getThumbnailUrl(),
-                service.getThumbnailPublicId(),
-                service.getPromoVideoUrl(),
-                service.getVideoPublicId());
+                null,
+                service.getVideoUrl(),
+                null);
     }
 
     // ==================== SUMMARY DTO ====================
@@ -364,11 +365,11 @@ public class ServiceServiceImpl implements ServiceService {
 
         return new ServiceSummaryDTO(
                 service.getServiceId(),
-                service.getServiceName(),
+                service.getName(),
                 service.getBusinessId(),
                 businessName,
                 service.getPrice(),
-                service.getServiceDescription());
+                service.getDescription());
     }
 
     // ==================== BUSINESS NAME ====================

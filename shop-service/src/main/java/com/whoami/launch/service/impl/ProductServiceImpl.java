@@ -140,9 +140,10 @@ public class ProductServiceImpl implements ProductService {
                     return state;
                 });
 
+        boolean enforceSubscriptionRestriction = false;
         boolean isSubscriptionActive = accessState.isSubscriptionActive();
 
-        if (!isSubscriptionActive) {
+        if (enforceSubscriptionRestriction && !isSubscriptionActive) {
             boolean attemptingRestrictedChanges =
                     (productDetails.getProductName() != null && !productDetails.getProductName().equals(existingProduct.getProductName())) ||
                     (productDetails.getProductDescription() != null && !productDetails.getProductDescription().equals(existingProduct.getProductDescription())) ||

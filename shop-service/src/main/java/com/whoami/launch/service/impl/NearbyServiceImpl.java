@@ -314,11 +314,11 @@ public class NearbyServiceImpl implements NearbyService {
 
                     return new NearbyServiceDTO(
                             service.getServiceId(),
-                            service.getServiceName(),
+                            service.getName(),
                             service.getBusinessId(),
                             business.getBusinessName(),
                             service.getPrice(),
-                            service.getServiceDescription(),
+                            service.getDescription(),
                             distance);
                 })
                 .filter(java.util.Objects::nonNull)

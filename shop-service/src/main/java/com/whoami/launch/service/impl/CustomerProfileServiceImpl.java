@@ -160,11 +160,6 @@ public class CustomerProfileServiceImpl
                     customerProfileDetails.getLogoUrl());
         }
 
-        if (customerProfileDetails.getBannerUrl() != null) {
-            existingProfile.setBannerUrl(
-                    customerProfileDetails.getBannerUrl());
-        }
-
         CustomerProfile savedProfile =
                 customerProfileRepository.save(existingProfile);
 
@@ -183,8 +178,7 @@ public class CustomerProfileServiceImpl
                             .email(savedProfile.getEmail())
                             .changes(changes)
                             .build());
-        } else if (customerProfileDetails.getLogoUrl() != null
-                || customerProfileDetails.getBannerUrl() != null) {
+        } else if (customerProfileDetails.getLogoUrl() != null) {
 
             customerEventProducer.publishCustomerProfileUpdated(
                     CustomerProfileUpdatedEvent.builder()
@@ -270,7 +264,7 @@ public class CustomerProfileServiceImpl
                 profile.getFullName(),
                 profile.getEmail(),
                 profile.getLogoUrl(),
-                profile.getBannerUrl());
+                null);
     }
 
     @Override

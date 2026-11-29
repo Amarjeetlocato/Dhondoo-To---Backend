@@ -27,10 +27,6 @@ public class LocationServiceImpl
     public Location createLocation(
             Location location) {
 
-        location.setTimestamp(
-                LocalDateTime.now()
-        );
-
         return locationRepository.save(location);
     }
 
@@ -63,10 +59,6 @@ public class LocationServiceImpl
                     locationDetails.getLongitude()
             );
         }
-
-        existingLocation.setTimestamp(
-                LocalDateTime.now()
-        );
 
         return locationRepository.save(
                 existingLocation
@@ -177,7 +169,7 @@ public class LocationServiceImpl
                 location.getUserId(),
                 location.getLatitude(),
                 location.getLongitude(),
-                location.getTimestamp()
+                null
         );
     }
 
@@ -205,10 +197,6 @@ public class LocationServiceImpl
 
         location.setUserId(
                 event.getUserId()
-        );
-
-        location.setTimestamp(
-                LocalDateTime.now()
         );
 
         locationRepository.save(location);

@@ -106,7 +106,8 @@ public class ReelServiceImpl implements ReelService {
                     return state;
                 });
 
-        if (!accessState.isSubscriptionActive()) {
+        boolean enforceSubscriptionRestriction = false;
+        if (enforceSubscriptionRestriction && !accessState.isSubscriptionActive()) {
             throw new IllegalStateException(
                     "Reels cannot be updated without an active subscription."
             );
@@ -225,7 +226,7 @@ public class ReelServiceImpl implements ReelService {
                 reel.getReelThumbnail(),
                 reel.getReelDescription(),
                 reel.getReelReviews(),
-                reel.getReelRatings()
+                reel.getRatings()
         );
     }
 

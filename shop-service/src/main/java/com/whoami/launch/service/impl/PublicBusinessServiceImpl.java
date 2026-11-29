@@ -332,18 +332,18 @@ public class PublicBusinessServiceImpl
                 service.getBusinessId(),
                 getBusinessName(
                         service.getBusinessId()),
-                service.getServiceName(),
+                service.getName(),
                 service.getPrice(),
-                service.getServiceDescription(),
+                service.getDescription(),
                 service.getDuration(),
                 service.getOrderType(),
                 service.getSuggestion(),
                 service.getVisibility(),
                 service.getBadges(),
                 service.getThumbnailUrl(),
-                service.getThumbnailPublicId(),
-                service.getPromoVideoUrl(),
-                service.getVideoPublicId()
+                null,
+                service.getVideoUrl(),
+                null
         );
     }
 
@@ -361,7 +361,7 @@ public class PublicBusinessServiceImpl
                 reel.getReelThumbnail(),
                 reel.getReelDescription(),
                 reel.getReelReviews(),
-                reel.getReelRatings()
+                reel.getRatings()
         );
     }
 

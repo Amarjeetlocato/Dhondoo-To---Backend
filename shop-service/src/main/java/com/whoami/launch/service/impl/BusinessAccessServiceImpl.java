@@ -17,6 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 public class BusinessAccessServiceImpl
         implements BusinessAccessService {
 
+    private static final boolean LIMIT_ENFORCEMENT_ENABLED = false;
     private static final long FREE_PRODUCT_LIMIT = 4;
     private static final long FREE_REEL_LIMIT = 3;
     private static final long FREE_SERVICE_LIMIT = 2;
@@ -46,6 +47,10 @@ public class BusinessAccessServiceImpl
             throw new IllegalArgumentException(
                     "Current count cannot be negative"
             );
+        }
+
+        if (!LIMIT_ENFORCEMENT_ENABLED) {
+            return;
         }
 
         BusinessAccessState accessState =
