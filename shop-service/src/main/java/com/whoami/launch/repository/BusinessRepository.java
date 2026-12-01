@@ -1,5 +1,6 @@
 package com.whoami.launch.repository;
 
+import com.locato.enums.BusinessStatus;
 import com.whoami.launch.entity.Business;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,12 +30,13 @@ public interface BusinessRepository
             WHERE b.latitude IS NOT NULL
             AND b.longitude IS NOT NULL
             AND NOT (b.latitude = 0.0 AND b.longitude = 0.0)
-            AND b.businessStatus NOT IN (
-                com.locato.enums.BusinessStatus.SUSPENDED,
-                com.locato.enums.BusinessStatus.UNDER_REVIEW
-            )
+            AND b.businessStatus NOT IN :excludedStatuses
             """)
-    List<Business> findAllWithCoordinates();
+    List<Business> findAllWithCoordinatesExcluding(@Param("excludedStatuses") List<BusinessStatus> excludedStatuses);
+
+    default List<Business> findAllWithCoordinates() {
+        return findAllWithCoordinatesExcluding(List.of(BusinessStatus.SUSPENDED, BusinessStatus.BLOCKED, BusinessStatus.PENDING_VERIFICATION));
+    }
 
     @Query("""
             SELECT b
@@ -42,18 +44,20 @@ public interface BusinessRepository
             WHERE b.latitude IS NOT NULL
             AND b.longitude IS NOT NULL
             AND NOT (b.latitude = 0.0 AND b.longitude = 0.0)
-            AND b.businessStatus NOT IN (
-                com.locato.enums.BusinessStatus.SUSPENDED,
-                com.locato.enums.BusinessStatus.UNDER_REVIEW
-            )
+            AND b.businessStatus NOT IN :excludedStatuses
             AND b.latitude BETWEEN :minLat AND :maxLat
             AND b.longitude BETWEEN :minLng AND :maxLng
             """)
-    List<Business> findWithinBoundingBox(
+    List<Business> findWithinBoundingBoxExcluding(
             @Param("minLat") Double minLat,
             @Param("maxLat") Double maxLat,
             @Param("minLng") Double minLng,
-            @Param("maxLng") Double maxLng);
+            @Param("maxLng") Double maxLng,
+            @Param("excludedStatuses") List<BusinessStatus> excludedStatuses);
+
+    default List<Business> findWithinBoundingBox(Double minLat, Double maxLat, Double minLng, Double maxLng) {
+        return findWithinBoundingBoxExcluding(minLat, maxLat, minLng, maxLng, List.of(BusinessStatus.SUSPENDED, BusinessStatus.BLOCKED, BusinessStatus.PENDING_VERIFICATION));
+    }
 
     Optional<Business> findByMobileNumber(String mobileNumber);
 
