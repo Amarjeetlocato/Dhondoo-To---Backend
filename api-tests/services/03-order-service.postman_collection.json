@@ -1,0 +1,228 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0003-4000-8000-000000000003",
+    "name": "02.03_OrderService",
+    "description": "Full CRUD regression suite for OrderService: Cart CRUD (Add/Get/Update/RemoveItem/Clear) + validation, Delivery Estimate, Place Order, Get Order Details, Customer & Business Orders, Status transitions, Update Order Details, Dispatch Parcel, Delivery Location, Tracking, Receipt Orders, Analytics (Summary & Sales), and Cleanup.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 03-order-service regression tests cannot run on production!');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[REG][ORDER] 03.00 Auth Bootstrap (Login User)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "const d = pm.response.json().data;", "pm.environment.set('userToken', d.jwtToken);", "pm.environment.set('userId', d.userId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.01 Setup - Create Temp Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "pm.environment.set('regOrderBizId', pm.response.json().businessId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"businessName\": \"Reg Order Mart {{$timestamp}}\",\n  \"mobileNumber\": \"9876543210\",\n  \"address\": \"101 Order Plaza\",\n  \"village\": \"Loc\",\n  \"block\": \"Blk\",\n  \"district\": \"New Delhi\",\n  \"state\": \"Delhi\",\n  \"country\": \"India\",\n  \"pincode\": \"110001\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090,\n  \"businessType\": \"RETAIL\",\n  \"openingTime\": \"09:00\",\n  \"closingTime\": \"21:00\",\n  \"acceptingOrders\": true,\n  \"autoMode\": false,\n  \"bannerUrl\": \"https://media.dhondooto.com/banner.png\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/businesses", "host": ["{{baseUrl}}"], "path": ["api", "businesses"] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.02 Setup - Create Temp Product",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "pm.environment.set('regOrderProdId', pm.response.json().productId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOrderBizId}}\",\n  \"name\": \"Order Reg Sugar 1kg\",\n  \"images\": [\"https://media.dhondooto.com/prod.png\"],\n  \"description\": \"Order regression product\",\n  \"price\": 60.0,\n  \"quantity\": 20,\n  \"stock\": \"AVAILABLE\",\n  \"quality\": \"STANDARD\",\n  \"orderType\": \"ONLINE\",\n  \"visibility\": \"PUBLIC\",\n  \"badges\": \"NONE\",\n  \"category\": \"GROCERY\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api", "products"] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.03 Cart - Add Missing customerId Fails (400)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Missing customerId returns 400 Bad Request', function () { pm.response.to.have.status(400); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOrderBizId}}\",\n  \"productId\": \"REG_PROD_FALLBACK\",\n  \"productName\": \"Order Reg Sugar 1kg\",\n  \"price\": 60.0,\n  \"quantity\": 1\n}" },
+        "url": { "raw": "{{baseUrl}}/api/cart/add", "host": ["{{baseUrl}}"], "path": ["api", "cart", "add"] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.04 Cart - Add Item (POST /api/cart/add)",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["if (!pm.environment.get('regOrderProdId')) pm.environment.set('regCartProdId', 'REG_PROD_' + Date.now()); else pm.environment.set('regCartProdId', pm.environment.get('regOrderProdId'));"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Add to cart returns 200 OK', function () { pm.response.to.have.status(200); });", "const c = pm.response.json();", "pm.expect(c.cartId).to.be.a('string').and.not.empty;", "pm.environment.set('regCartId', c.cartId);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOrderBizId}}\",\n  \"productId\": \"{{regCartProdId}}\",\n  \"productName\": \"Order Reg Sugar 1kg\",\n  \"imageUrl\": \"https://media.dhondooto.com/prod.png\",\n  \"price\": 60.0,\n  \"quantity\": 1\n}" },
+        "url": { "raw": "{{baseUrl}}/api/cart/add?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart", "add"], "query": [{ "key": "customerId", "value": "{{userId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.05 Cart - Add Second Item & Remove By CartId",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regCartProdId2', 'REG_PROD2_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Add second cart item returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.environment.set('regCartId2', pm.response.json().cartId);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOrderBizId}}\",\n  \"productId\": \"{{regCartProdId2}}\",\n  \"productName\": \"Order Reg Salt 1kg\",\n  \"imageUrl\": \"https://media.dhondooto.com/prod.png\",\n  \"price\": 25.0,\n  \"quantity\": 1\n}" },
+        "url": { "raw": "{{baseUrl}}/api/cart/add?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart", "add"], "query": [{ "key": "customerId", "value": "{{userId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.05a Cart - Remove Single Item (DELETE /api/cart/remove/{cartId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/cart/remove/{{regCartId2}}?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart", "remove", "{{regCartId2}}"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.05b Cart - Get Cart (GET /api/cart)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get cart returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/cart?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.06 Cart - Update Quantity (PUT /api/cart/update)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update cart returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().quantity).to.eql(2);"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"id\": \"{{regCartId}}\",\n  \"quantity\": 2\n}" },
+        "url": { "raw": "{{baseUrl}}/api/cart/update?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart", "update"], "query": [{ "key": "customerId", "value": "{{userId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.07 Orders - Estimate Delivery Fee",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delivery estimate returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOrderBizId}}\",\n  \"deliveryAddress\": \"101 Order Plaza, New Delhi\",\n  \"customerLat\": 28.6139,\n  \"customerLng\": 77.2090\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/estimate-delivery-fee", "host": ["{{baseUrl}}"], "path": ["api", "orders", "estimate-delivery-fee"] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.08 Orders - Place Order (POST /api/orders/place)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Place order returns 200 OK', function () { pm.response.to.have.status(200); });", "const orders = pm.response.json();", "pm.expect(orders).to.be.an('array').and.not.empty;", "pm.environment.set('regOrderId', orders[0].orderId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"deliveryAddress\": \"101 Order Plaza, New Delhi\",\n  \"customerNote\": \"Regression test order\",\n  \"fulfillmentType\": \"HOME_DELIVERY\",\n  \"deliveryFee\": 35,\n  \"customerLat\": 28.6139,\n  \"customerLng\": 77.2090\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/place?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "place"], "query": [{ "key": "customerId", "value": "{{userId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.09 Orders - Get Order Details (GET /api/orders/{orderId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get order details returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().orderId).to.eql(pm.environment.get('regOrderId'));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/orders/{{regOrderId}}?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{regOrderId}}"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.09a Orders - Get Customer Orders",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Customer orders return 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/orders/customer?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "customer"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.10 Orders - Get Business Orders",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Business orders return 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/orders/business/orders?businessId={{regOrderBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "business", "orders"], "query": [{ "key": "businessId", "value": "{{regOrderBizId}}" }] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.11 Orders - Update Status to ACCEPTED",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update status returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().status).to.eql('ACCEPTED');"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"ACCEPTED\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/business/orders/status/{{regOrderId}}?businessId={{regOrderBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "business", "orders", "status", "{{regOrderId}}"], "query": [{ "key": "businessId", "value": "{{regOrderBizId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.11a Orders - Update Order Details (PUT /update-order-details)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update order details returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"customerName\": \"Updated Order Customer\",\n  \"customerPhone\": \"9876543210\",\n  \"deliveryAddress\": \"202 Updated Plaza, New Delhi\",\n  \"deliveryFee\": 25.0,\n  \"items\": [\n    {\n      \"productId\": \"{{regCartProdId}}\",\n      \"productNameSnapshot\": \"Order Reg Sugar 1kg\",\n      \"priceSnapshot\": 60.0,\n      \"quantity\": 3\n    }\n  ]\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/{{regOrderId}}/update-order-details?businessId={{regOrderBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{regOrderId}}", "update-order-details"], "query": [{ "key": "businessId", "value": "{{regOrderBizId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.11b Orders - Dispatch Parcel (POST /dispatch-parcel)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Dispatch parcel returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().status).to.eql('OUT_FOR_DELIVERY');"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"deliveryPartner\": \"CUSTOM_WEBSITE\",\n  \"deliveryBoyName\": \"Reg Rider\",\n  \"deliveryBoyPhone\": \"9876500000\",\n  \"startLat\": 28.6139,\n  \"startLng\": 77.2090,\n  \"estimatedDeliveryTime\": \"20 mins\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/{{regOrderId}}/dispatch-parcel?businessId={{regOrderBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{regOrderId}}", "dispatch-parcel"], "query": [{ "key": "businessId", "value": "{{regOrderBizId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.11c Orders - Update Delivery Location (PUT /delivery-location)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update delivery location returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().status).to.eql('DELIVERED');"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"latitude\": 28.6200,\n  \"longitude\": 77.2150,\n  \"deliveryStatus\": \"DELIVERED\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/{{regOrderId}}/delivery-location", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{regOrderId}}", "delivery-location"] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.12 Orders - Get Order Tracking",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Tracking returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().orderId).to.eql(pm.environment.get('regOrderId'));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/orders/{{regOrderId}}/tracking", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{regOrderId}}", "tracking"] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.12a Orders - Create Manual Receipt Order (POST /business/create-receipt)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create manual receipt order returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().orderId).to.be.a('string').and.not.empty;"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOrderBizId}}\",\n  \"customerName\": \"Walkin Regression Customer\",\n  \"customerPhone\": \"9876543219\",\n  \"fulfillmentType\": \"COUNTER_PICKUP\",\n  \"deliveryFee\": 0,\n  \"note\": \"Regression receipt order\",\n  \"items\": [\n    {\n      \"productNameSnapshot\": \"Walkin Tea 250g\",\n      \"priceSnapshot\": 120.0,\n      \"quantity\": 1\n    }\n  ]\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/business/create-receipt?businessId={{regOrderBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "business", "create-receipt"], "query": [{ "key": "businessId", "value": "{{regOrderBizId}}" }] }
+      }
+    },
+    {
+      "name": "[REG][ORDER] 03.13 Analytics - Today Summary",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Analytics summary returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/analytics/summary/{{regOrderBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "summary", "{{regOrderBizId}}"] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.13a Analytics - Sales By Date",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regTodayDate', new Date().toISOString().slice(0, 10));"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Analytics sales returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }
+      ],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/analytics/sales/{{regOrderBizId}}?date={{regTodayDate}}", "host": ["{{baseUrl}}"], "path": ["api", "analytics", "sales", "{{regOrderBizId}}"], "query": [{ "key": "date", "value": "{{regTodayDate}}" }] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.14 Cleanup - Clear Cart",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/cart/clear?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart", "clear"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.15 Cleanup - Delete Temp Product",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/products/{{regOrderProdId}}", "host": ["{{baseUrl}}"], "path": ["api", "products", "{{regOrderProdId}}"] } }
+    },
+    {
+      "name": "[REG][ORDER] 03.16 Cleanup - Delete Temp Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{regOrderBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regOrderBizId}}"] } }
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+name: Dhondoo API Tests (Newman)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target Server Environment"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - prod
+      suite:
+        description: "Test Suite to Execute"
+        required: true
+        default: "smoke"
+        type: choice
+        options:
+          - smoke
+          - regression
+          - integration
+          - all
+      base_url_override:
+        description: "Optional custom Gateway URL (e.g. https://dev-api.dhondooto.com)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    name: Run ${{ github.event.inputs.suite || 'smoke' }} on ${{ github.event.inputs.environment || 'dev' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Enforce Production Safety Rule
+        shell: bash
+        run: |
+          ENV_NAME="${{ github.event.inputs.environment || 'dev' }}"
+          SUITE="${{ github.event.inputs.suite || 'smoke' }}"
+          if [[ "$ENV_NAME" == "prod" && "$SUITE" != "smoke" ]]; then
+            echo "::error::SAFETY BLOCK: Only 'smoke' suite is allowed on Production!"
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Newman & HTML Reporter
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Execute API Test Suite
+        working-directory: api-tests
+        env:
+          USER_EMAIL: ${{ secrets.TEST_USER_EMAIL }}
+          USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          BASE_URL_OVERRIDE: ${{ github.event.inputs.base_url_override }}
+        run: |
+          chmod +x run-tests.sh
+          ./run-tests.sh "${{ github.event.inputs.environment || 'dev' }}" "${{ github.event.inputs.suite || 'smoke' }}"
+
+      - name: Upload HTML Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-api-reports-${{ github.event.inputs.environment || 'dev' }}-${{ github.event.inputs.suite || 'smoke' }}
+          path: api-tests/reports/*.html
+          if-no-files-found: ignore

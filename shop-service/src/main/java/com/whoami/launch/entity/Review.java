@@ -52,7 +52,7 @@ public class Review {
     private String userId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "target_type", nullable = false)
+    @Column(name = "target_type", nullable = false, length = 30, columnDefinition = "VARCHAR(30)")
     private ReviewTargetType targetType;
 
     @Column(name = "target_id", nullable = false, length = 50)

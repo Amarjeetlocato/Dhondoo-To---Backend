@@ -200,7 +200,7 @@ public class LocationServiceImpl
                 location.getUserId(),
                 location.getLatitude(),
                 location.getLongitude(),
-                null
+                location.getTimestamp()
         );
     }
 

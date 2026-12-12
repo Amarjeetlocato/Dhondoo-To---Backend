@@ -1,0 +1,299 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0005-4000-8000-000000000005",
+    "name": "02.05_BusinessOperationService",
+    "description": "Full CRUD regression suite for BusinessOperationService: Applications, Documents, Verifications, Capabilities (Enable/Get/Disable/Suspend), UpdateRequests (Submit/Get/Approve), EnterpriseAppointments, Audits, Cleanup.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 05-business-ops-service regression tests cannot run on production!');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[REG][BIZOPS] 05.00 Auth Bootstrap (Login User)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "const d = pm.response.json().data;", "pm.environment.set('userToken', d.jwtToken);", "pm.environment.set('userId', d.userId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.01 Setup - Create Temp Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "pm.environment.set('regOpsBizId', pm.response.json().businessId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"businessName\": \"Reg BizOps Store {{$timestamp}}\",\n  \"mobileNumber\": \"9876543210\",\n  \"address\": \"101 Ops Plaza\",\n  \"village\": \"Loc\",\n  \"block\": \"Blk\",\n  \"district\": \"New Delhi\",\n  \"state\": \"Delhi\",\n  \"country\": \"India\",\n  \"pincode\": \"110001\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090,\n  \"businessType\": \"RETAIL\",\n  \"openingTime\": \"09:00\",\n  \"closingTime\": \"21:00\",\n  \"acceptingOrders\": true,\n  \"autoMode\": false,\n  \"bannerUrl\": \"https://media.dhondooto.com/banner.png\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/businesses", "host": ["{{baseUrl}}"], "path": ["api", "businesses"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.02 Application - Create (POST /applications)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 201]);", "const app = pm.response.json();", "pm.environment.set('regOpsAppId', app.applicationId || app.id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"ownerUserId\": \"{{userId}}\",\n  \"businessType\": \"RETAIL\",\n  \"businessName\": \"Reg BizOps Store\",\n  \"description\": \"Onboarding regression test\",\n  \"phone\": \"9876543210\",\n  \"email\": \"{{userEmail}}\",\n  \"address\": \"101 Ops Plaza\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/applications", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "applications"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.03 Application - Get By BusinessId",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get application returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().businessId).to.eql(pm.environment.get('regOpsBizId'));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/applications/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "applications", "{{regOpsBizId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.04 Application - Get By Owner UserId",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get applications by owner returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/applications/owner/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "applications", "owner", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.05 Application - Update (PUT /applications/{businessId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update application returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessType\": \"RETAIL\",\n  \"businessName\": \"Reg BizOps Store Updated\",\n  \"description\": \"Updated via regression test\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/applications/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "applications", "{{regOpsBizId}}"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.06 Document - Upload (POST /documents)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Upload doc returns 201 Created', function () { pm.response.to.have.status(201); });", "const doc = pm.response.json();", "pm.environment.set('regDocId', doc.documentId || doc.id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"applicationId\": \"{{regOpsAppId}}\",\n  \"documentType\": \"PAN_CARD\",\n  \"documentUrl\": \"https://media.dhondooto.com/reg-pan.pdf\",\n  \"documentName\": \"Reg Test PAN\",\n  \"documentNumber\": \"ABCDE1234F\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/documents", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "documents"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.07 Document - Get By ID (GET /documents/{documentId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get document by ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/documents/{{regDocId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "documents", "{{regDocId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.08 Document - Get By Business (GET /documents/business/{businessId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get documents returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/documents/business/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "documents", "business", "{{regOpsBizId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.09 Document - Update Status to APPROVED",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update doc status returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().documentStatus).to.eql('APPROVED');"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/business-operations/documents/{{regDocId}}/status?status=APPROVED&reviewedBy={{userId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "business-operations", "documents", "{{regDocId}}", "status"],
+          "query": [{ "key": "status", "value": "APPROVED" }, { "key": "reviewedBy", "value": "{{userId}}" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.10 Verification - Create (POST /verifications)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create verification returns 201 Created', function () { pm.response.to.have.status(201); });", "const v = pm.response.json();", "pm.environment.set('regVerifId', v.verificationId || v.id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/business-operations/verifications?businessId={{regOpsBizId}}&applicationId={{regOpsAppId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "business-operations", "verifications"],
+          "query": [{ "key": "businessId", "value": "{{regOpsBizId}}" }, { "key": "applicationId", "value": "{{regOpsAppId}}" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.11 Verification - Get By BusinessId",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get verification returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/verifications/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "verifications", "{{regOpsBizId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.12 Verification - Mark Payment Completed",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Mark payment completed returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/verifications/{{regOpsBizId}}/payment-completed", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "verifications", "{{regOpsBizId}}", "payment-completed"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.13 Verification - Submit Video & GPS",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Submit verification returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"applicationId\": \"{{regOpsAppId}}\",\n  \"verificationVideoUrl\": \"https://media.dhondooto.com/reg-verif.mp4\",\n  \"verificationVideoPublicId\": \"reg_verif_vid_123\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/verifications/submit", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "verifications", "submit"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.14 Verification - Update Status (ADMIN_UNDER_REVIEW)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update verification status returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/business-operations/verifications/{{regOpsBizId}}/status?status=ADMIN_UNDER_REVIEW",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "business-operations", "verifications", "{{regOpsBizId}}", "status"],
+          "query": [{ "key": "status", "value": "ADMIN_UNDER_REVIEW" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.15 Verification - Review & Approve (POST /verifications/review)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Review verification returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"verificationStatus\": \"VERIFICATION_APPROVED\",\n  \"reviewerComment\": \"Regression approved\",\n  \"reviewedBy\": \"{{userId}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/verifications/review", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "verifications", "review"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.16 Verification - Get History",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get verification history returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array').and.not.empty;"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/verifications/{{regOpsBizId}}/history", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "verifications", "{{regOpsBizId}}", "history"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.17 Application - Submit (POST /applications/submit)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Submit application returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/applications/submit", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "applications", "submit"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.18 Application - Approve & Activate (POST /applications/{businessId}/approve)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Approve application returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().operationalStatus).to.eql('ACTIVE');"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/business-operations/applications/{{regOpsBizId}}/approve?performedBy={{userId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "business-operations", "applications", "{{regOpsBizId}}", "approve"],
+          "query": [{ "key": "performedBy", "value": "{{userId}}" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.19 Capability - Enable PICKUP",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Enable capability returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"capabilityType\": \"PICKUP\",\n  \"performedBy\": \"{{userId}}\",\n  \"reason\": \"Regression capability check\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/capabilities/enable", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "capabilities", "enable"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.20 Capability - Get Single Capability",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get single capability returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/capabilities/{{regOpsBizId}}/PICKUP", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "capabilities", "{{regOpsBizId}}", "PICKUP"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.21 Capability - Get All Business Capabilities",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get business capabilities returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/capabilities/business/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "capabilities", "business", "{{regOpsBizId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.22 Capability - Disable PICKUP",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Disable capability returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"capabilityType\": \"PICKUP\",\n  \"performedBy\": \"{{userId}}\",\n  \"reason\": \"Regression disable check\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/capabilities/disable", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "capabilities", "disable"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.23 Capability - Suspend PICKUP",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Suspend capability returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"capabilityType\": \"PICKUP\",\n  \"performedBy\": \"{{userId}}\",\n  \"reason\": \"Regression suspend check\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/capabilities/suspend", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "capabilities", "suspend"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.24 Update Request - Submit",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Submit update request returns 201 Created', function () { pm.response.to.have.status(201); });", "const r = pm.response.json();", "pm.environment.set('regUpdateReqId', r.requestId || r.id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"requestedBusinessName\": \"Reg BizOps Rename\",\n  \"reason\": \"Regression update request\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/update-requests", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "update-requests"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.25 Update Request - Get By Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get update requests returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/update-requests/business/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "update-requests", "business", "{{regOpsBizId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.26 Update Request - Approve",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Approve update request returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/business-operations/update-requests/{{regUpdateReqId}}/approve?reviewedBy={{userId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "business-operations", "update-requests", "{{regUpdateReqId}}", "approve"],
+          "query": [{ "key": "reviewedBy", "value": "{{userId}}" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.27 Enterprise Appointment - Create",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create enterprise appointment returns 201 Created', function () { pm.response.to.have.status(201); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regOpsBizId}}\",\n  \"businessName\": \"Reg BizOps Store\",\n  \"contactPersonName\": \"Regression Tester\",\n  \"phone\": \"9876543210\",\n  \"email\": \"{{userEmail}}\",\n  \"preferredDateTime\": \"2026-12-20 11:00 AM\",\n  \"notes\": \"Automated CRUD check\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/enterprise-appointments", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "enterprise-appointments"] }
+      }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.28 Audits - Get Business Audit Logs",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get business audit logs returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array').and.not.empty;"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/audits/business/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "audits", "business", "{{regOpsBizId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.29 Audits - Get Application Audit Logs",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get application audit logs returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/audits/application/{{regOpsAppId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "audits", "application", "{{regOpsAppId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.30 Cleanup - Delete Document",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/documents/{{regDocId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "documents", "{{regDocId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.31 Cleanup - Delete Verification",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/business-operations/verifications/{{regVerifId}}", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "verifications", "{{regVerifId}}"] } }
+    },
+    {
+      "name": "[REG][BIZOPS] 05.32 Cleanup - Delete Temp Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{regOpsBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regOpsBizId}}"] } }
+    }
+  ]
+}

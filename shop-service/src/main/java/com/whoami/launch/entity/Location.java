@@ -1,5 +1,6 @@
 package com.whoami.launch.entity;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -37,6 +38,9 @@ public class Location {
     @Column(nullable = false)
     private Double longitude;
 
+    @Column(nullable = false)
+    private LocalDateTime timestamp;
+
     @PrePersist
     protected void prePersist() {
         if (locationId == null) {
@@ -47,5 +51,13 @@ public class Location {
                             .substring(0, 12)
                             .toUpperCase();
         }
+        if (timestamp == null) {
+            timestamp = LocalDateTime.now();
+        }
+    }
+
+    @PreUpdate
+    protected void preUpdate() {
+        timestamp = LocalDateTime.now();
     }
 }

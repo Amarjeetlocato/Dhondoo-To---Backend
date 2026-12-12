@@ -379,6 +379,7 @@ public class BusinessVerificationServiceImpl
 
         if (previousStatus != VerificationStatus.VIDEO_UPLOADED
                 && previousStatus != VerificationStatus.VIDEO_ADMIN_UNDER_REVIEW
+                && previousStatus != VerificationStatus.ADMIN_UNDER_REVIEW
                 && previousStatus != VerificationStatus.DOCUMENT_APPROVED
                 && previousStatus != VerificationStatus.DOCUMENT_UPLOADED
                 && previousStatus != VerificationStatus.PAYMENT_COMPLETED

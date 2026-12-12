@@ -1,0 +1,581 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0001-4000-8000-000000000001",
+    "name": "02.01_UserRegistry",
+    "description": "Regression suite for userRegistry (AuthController): Register, Verify OTP negative, Login, /me, /home, /{userId}, Refresh, Google Auth, Forgot Password, Verify Reset OTP negative, Update Password guard, Change Email, Delete /me.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 01-user-registry regression tests cannot run on production!');",
+          "}",
+          "const waitUntil = Number(pm.environment.get('authWaitUntil') || 0);",
+          "const now = Date.now();",
+          "if (waitUntil > now) {",
+          "    const waitMs = Math.min(waitUntil - now, 62000);",
+          "    console.log('[RATE-LIMIT PACING] Waiting ' + Math.ceil(waitMs / 1000) + 's for Gateway AUTH window reset...');",
+          "    pm.environment.unset('authWaitUntil');",
+          "    setTimeout(function () {}, waitMs);",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const remainingHeader = pm.response.headers.get('X-RateLimit-Remaining');",
+          "const remaining = remainingHeader !== undefined && remainingHeader !== null ? Number(remainingHeader) : NaN;",
+          "if (pm.response.code === 429) {",
+          "    const retryHeader = Number(pm.response.headers.get('Retry-After') || 60);",
+          "    pm.environment.set('authWaitUntil', String(Date.now() + ((retryHeader + 1) * 1000)));",
+          "} else if (!Number.isNaN(remaining) && remaining <= 0) {",
+          "    pm.environment.set('authWaitUntil', String(Date.now() + 61000));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[REG][AUTH] 01.01 Register - Empty Body Fails Validation (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Empty register body returns 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test('ApiResponse success is false', function () {",
+              "    pm.expect(pm.response.json().success).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.02 Register - New Disposable User (201)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('regTempUnverifiedEmail', 'reg.unverified.' + Date.now() + '@dhondootest.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Register returns 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Response confirms OTP flow', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Regression Temp User\",\n  \"email\": \"{{regTempUnverifiedEmail}}\",\n  \"password\": \"RegTest@12345\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.03 Verify OTP - Invalid OTP Rejected (400/401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid OTP returns 4xx (never 500)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 401, 404]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{regTempUnverifiedEmail}}\",\n  \"otp\": \"000000\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["api", "auth", "verify-otp"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.04 Login - Blank Email Fails Validation (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Blank email fails validation (400)', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"\",\n  \"password\": \"123\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.05 Login - Invalid Credentials Rejected (401/400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid credentials return 4xx (never 500)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 401, 403, 404]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"nonexistent.regression@dhondooto.com\",\n  \"password\": \"WrongPass123!\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.06 Login - Valid User & Save Tokens",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('userEmail') || !pm.environment.get('userPassword')) {",
+              "    throw new Error('Missing userEmail or userPassword in environment variables.');",
+              "}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login returns 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Matches ApiResponse<JwtResponse> contract', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.jwtToken).to.be.a('string').and.not.empty;",
+              "    pm.expect(json.data.refreshToken).to.be.a('string').and.not.empty;",
+              "    pm.expect(json.data.userId).to.be.a('string').and.not.empty;",
+              "    pm.environment.set('userToken', json.data.jwtToken);",
+              "    pm.environment.set('userRefreshToken', json.data.refreshToken);",
+              "    pm.environment.set('userId', json.data.userId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.07 Get Authenticated User (/api/auth/me)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Profile matches logged-in user', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.userId).to.eql(pm.environment.get('userId'));",
+              "    pm.expect(json.data.email).to.eql(pm.environment.get('userEmail'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/auth/me", "host": ["{{baseUrl}}"], "path": ["api", "auth", "me"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.08 Get Authenticated Home (/api/auth/home)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Home returns authenticated userId', function () {",
+              "    pm.expect(pm.response.json().data.userId).to.eql(pm.environment.get('userId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/auth/home", "host": ["{{baseUrl}}"], "path": ["api", "auth", "home"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.09 Get User By ID (/api/auth/{userId})",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Returns matching userId', function () {",
+              "    pm.expect(pm.response.json().data.userId).to.eql(pm.environment.get('userId'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/auth/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "auth", "{{userId}}"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.10 Get Non-Existent User Returns 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Missing user returns 404', function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/auth/NON_EXISTENT_USER_99999", "host": ["{{baseUrl}}"], "path": ["api", "auth", "NON_EXISTENT_USER_99999"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.11 Refresh Token (/api/auth/refresh)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Refresh returns 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Returns fresh jwtToken', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.jwtToken).to.be.a('string').and.not.empty;",
+              "    pm.environment.set('userToken', json.data.jwtToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{userRefreshToken}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/refresh", "host": ["{{baseUrl}}"], "path": ["api", "auth", "refresh"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.12 Google Auth - Create Disposable Verified Test User",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('tempGoogleEmail', 'reg.google.' + Date.now() + '@dhondootest.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Google auth returns 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Saves disposable user token & userId', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.jwtToken).to.be.a('string').and.not.empty;",
+              "    pm.environment.set('tempGoogleToken', json.data.jwtToken);",
+              "    pm.environment.set('tempGoogleUserId', json.data.userId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{tempGoogleEmail}}\",\n  \"fullName\": \"Regression Google Temp\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/google", "host": ["{{baseUrl}}"], "path": ["api", "auth", "google"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.13 Forgot Password - Send Reset OTP to Disposable User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Forgot password returns 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Success flag is true', function () {",
+              "    pm.expect(pm.response.json().success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{tempGoogleEmail}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/forgot-password", "host": ["{{baseUrl}}"], "path": ["api", "auth", "forgot-password"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.14 Verify Reset OTP - Invalid OTP Rejected (400/401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Wrong reset OTP returns 4xx (never 500)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{tempGoogleEmail}}\",\n  \"otp\": \"000000\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/verify-reset-otp", "host": ["{{baseUrl}}"], "path": ["api", "auth", "verify-reset-otp"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.15 Update Password - Guard Rejects Unverified Reset OTP (400/401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Update password blocked when reset OTP not verified', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 401]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{tempGoogleEmail}}\",\n  \"newPassword\": \"NewRegPass@123\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/update-password", "host": ["{{baseUrl}}"], "path": ["api", "auth", "update-password"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.16 Change Email - Update Disposable User Email",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('tempGoogleUpdatedEmail', 'reg.google.updated.' + Date.now() + '@dhondootest.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Change email returns 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Response success is true', function () {",
+              "    pm.expect(pm.response.json().success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{tempGoogleToken}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"newEmail\": \"{{tempGoogleUpdatedEmail}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/change-email", "host": ["{{baseUrl}}"], "path": ["api", "auth", "change-email"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.17 Google Auth - Re-Login With Updated Email",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Re-login with updated email succeeds (200)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.environment.set('tempGoogleToken', pm.response.json().data.jwtToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{tempGoogleUpdatedEmail}}\",\n  \"fullName\": \"Regression Google Temp\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/google", "host": ["{{baseUrl}}"], "path": ["api", "auth", "google"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.18 Delete Account (/api/auth/me) on Disposable User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Delete account returns 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Response confirms deletion', function () {",
+              "    pm.expect(pm.response.json().success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{tempGoogleToken}}" }],
+        "url": { "raw": "{{baseUrl}}/api/auth/me", "host": ["{{baseUrl}}"], "path": ["api", "auth", "me"] }
+      }
+    },
+    {
+      "name": "[REG][AUTH] 01.19 Verify Deleted Account Blocked From Login (401/400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Deleted user cannot login (401 or 400)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 401, 403]);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{tempGoogleUpdatedEmail}}\",\n  \"fullName\": \"Regression Google Temp\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/auth/google", "host": ["{{baseUrl}}"], "path": ["api", "auth", "google"] }
+      }
+    }
+  ]
+}

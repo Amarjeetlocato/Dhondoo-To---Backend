@@ -1,0 +1,122 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0009-4000-8000-000000000009",
+    "name": "03_Integration",
+    "description": "End-to-End cross-service workflow: User Auth -> Create Business -> Create Product -> Cart -> Place Order -> Verify Order -> Business Operations Onboarding -> Cross-Role Security Boundary -> Cleanup.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 09-e2e-integration tests cannot run on production!');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[E2E] 03.1 Step 1 - User Login",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["if (!pm.environment.get('userEmail') || !pm.environment.get('userPassword')) { throw new Error('Missing userEmail or userPassword in environment variables.'); }"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('User login succeeds (200)', function () { pm.response.to.have.status(200); });", "const json = pm.response.json();", "pm.environment.set('userToken', json.data.jwtToken);", "pm.environment.set('userRefreshToken', json.data.refreshToken);", "pm.environment.set('userId', json.data.userId);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[E2E] 03.2 Step 2 - Create Test Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create business returns 200 OK', function () { pm.response.to.have.status(200); });", "const biz = pm.response.json();", "pm.expect(biz.businessId).to.be.a('string').and.not.empty;", "pm.environment.set('e2eBusinessId', biz.businessId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"businessName\": \"E2E Test Mart {{$timestamp}}\",\n  \"mobileNumber\": \"9876543210\",\n  \"address\": \"101 Test Plaza, Sector 1\",\n  \"village\": \"TestLocality\",\n  \"block\": \"TestBlock\",\n  \"district\": \"New Delhi\",\n  \"state\": \"Delhi\",\n  \"country\": \"India\",\n  \"pincode\": \"110001\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090,\n  \"businessType\": \"RETAIL\",\n  \"openingTime\": \"09:00\",\n  \"closingTime\": \"21:00\",\n  \"acceptingOrders\": true,\n  \"autoMode\": false,\n  \"bannerUrl\": \"https://media.dhondooto.com/test-banner.png\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/businesses", "host": ["{{baseUrl}}"], "path": ["api", "businesses"] }
+      }
+    },
+    {
+      "name": "[E2E] 03.3 Step 3 - Verify Business Persisted & Access State",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Access state returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().businessId).to.eql(pm.environment.get('e2eBusinessId'));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{e2eBusinessId}}/access-state", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{e2eBusinessId}}", "access-state"] } }
+    },
+    {
+      "name": "[E2E] 03.4 Step 4 - Create Product Under Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create product returns 200 OK', function () { pm.response.to.have.status(200); });", "const prod = pm.response.json();", "pm.expect(prod.productId).to.be.a('string').and.not.empty;", "pm.environment.set('e2eProductId', prod.productId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{e2eBusinessId}}\",\n  \"name\": \"E2E Test Rice 1kg\",\n  \"images\": [\"https://media.dhondooto.com/test-product.png\"],\n  \"description\": \"Automated integration test product\",\n  \"price\": 99.0,\n  \"quantity\": 10,\n  \"stock\": \"AVAILABLE\",\n  \"quality\": \"STANDARD\",\n  \"orderType\": \"ONLINE\",\n  \"visibility\": \"PUBLIC\",\n  \"badges\": \"NONE\",\n  \"category\": \"GROCERY\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api", "products"] }
+      }
+    },
+    {
+      "name": "[E2E] 03.5 Step 5 - Add Product to Cart",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Add to cart returns 200 OK', function () { pm.response.to.have.status(200); });", "const cart = pm.response.json();", "pm.expect(cart.cartId).to.be.a('string').and.not.empty;", "pm.environment.set('e2eCartId', cart.cartId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{e2eBusinessId}}\",\n  \"productId\": \"{{e2eProductId}}\",\n  \"productName\": \"E2E Test Rice 1kg\",\n  \"imageUrl\": \"https://media.dhondooto.com/test-product.png\",\n  \"price\": 99.0,\n  \"quantity\": 2\n}" },
+        "url": { "raw": "{{baseUrl}}/api/cart/add?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart", "add"], "query": [{ "key": "customerId", "value": "{{userId}}" }] }
+      }
+    },
+    {
+      "name": "[E2E] 03.6 Step 6 - Verify Cart Contains Added Item",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get cart returns 200 OK', function () { pm.response.to.have.status(200); });", "const items = pm.response.json();", "pm.expect(items.some(i => i.productId === pm.environment.get('e2eProductId'))).to.be.true;"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/cart?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[E2E] 03.7 Step 7 - Place Order from Cart",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Place order returns 200 OK', function () { pm.response.to.have.status(200); });", "const orders = pm.response.json();", "pm.expect(orders).to.be.an('array').and.not.empty;", "pm.environment.set('e2eOrderId', orders[0].orderId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"deliveryAddress\": \"101 Test Plaza, New Delhi\",\n  \"customerNote\": \"Automated E2E test order\",\n  \"fulfillmentType\": \"SELF_PICKUP\",\n  \"deliveryFee\": 0,\n  \"customerLat\": 28.6139,\n  \"customerLng\": 77.2090\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/place?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "place"], "query": [{ "key": "customerId", "value": "{{userId}}" }] }
+      }
+    },
+    {
+      "name": "[E2E] 03.8 Step 8 - Verify Order Details & Tracking",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get order details returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().orderId).to.eql(pm.environment.get('e2eOrderId'));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/orders/{{e2eOrderId}}?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{e2eOrderId}}"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[E2E] 03.9 Step 9 - Create Business Onboarding Application",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 201]);", "const app = pm.response.json();", "pm.expect(app.businessId).to.eql(pm.environment.get('e2eBusinessId'));", "if (app.applicationId) pm.environment.set('e2eAppId', app.applicationId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{e2eBusinessId}}\",\n  \"ownerUserId\": \"{{userId}}\",\n  \"businessType\": \"RETAIL\",\n  \"businessName\": \"E2E Test Mart\",\n  \"description\": \"Automated onboarding integration test\",\n  \"phone\": \"9876543210\",\n  \"email\": \"{{userEmail}}\",\n  \"address\": \"101 Test Plaza, New Delhi\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090\n}" },
+        "url": { "raw": "{{baseUrl}}/api/business-operations/applications", "host": ["{{baseUrl}}"], "path": ["api", "business-operations", "applications"] }
+      }
+    },
+    {
+      "name": "[E2E] 03.10 Step 10 - Cross-Role Security Boundary",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Customer JWT is rejected on Admin endpoint (401 or 403)', function () { pm.expect(pm.response.code).to.be.oneOf([401, 403]); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }, { "key": "X-Internal-Api-Key", "value": "{{internalApiKey}}" }], "url": { "raw": "{{baseUrl}}/admin/businesses/list", "host": ["{{baseUrl}}"], "path": ["admin", "businesses", "list"] } }
+    },
+    {
+      "name": "[E2E] 03.11 Cleanup - Delete Test Product",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/products/{{e2eProductId}}", "host": ["{{baseUrl}}"], "path": ["api", "products", "{{e2eProductId}}"] } }
+    },
+    {
+      "name": "[E2E] 03.12 Cleanup - Delete Test Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{e2eBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{e2eBusinessId}}"] } }
+    },
+    {
+      "name": "[E2E] 03.13 Cleanup - Clear Test Cart",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.expect(pm.response.code).to.be.oneOf([200, 204]);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/cart/clear?customerId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "cart", "clear"], "query": [{ "key": "customerId", "value": "{{userId}}" }] } }
+    }
+  ]
+}

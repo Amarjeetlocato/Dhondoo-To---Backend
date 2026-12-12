@@ -6,6 +6,7 @@ import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
@@ -13,6 +14,7 @@ import org.springframework.web.server.WebFilterChain;
 
 import com.whoami.launch.util.JwtUtil;
 
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
@@ -116,7 +118,15 @@ public class JwtAuthenticationFilter implements WebFilter, Ordered {
                     "PUBLIC API SKIPPED JWT: [" + method + "] " + path
             );
 
-            return chain.filter(exchange);
+            ServerHttpRequest sanitizedRequest = exchange.getRequest()
+                    .mutate()
+                    .headers(h -> {
+                        h.remove("X-User-Id");
+                        h.remove("X-Admin-Id");
+                    })
+                    .build();
+
+            return chain.filter(exchange.mutate().request(sanitizedRequest).build());
         }
 
         // ====================================
@@ -150,23 +160,11 @@ public class JwtAuthenticationFilter implements WebFilter, Ordered {
         // EXTRACT TOKEN
         // ====================================
         String token = authHeader.substring(7);
+        Claims claims;
 
         try {
 
-            boolean valid =
-                    jwtUtil.validateToken(token);
-
-            // ====================================
-            // INVALID TOKEN
-            // ====================================
-            if (!valid) {
-
-                return writeErrorResponse(
-                        exchange,
-                        HttpStatus.UNAUTHORIZED,
-                        "Invalid token"
-                );
-            }
+            claims = jwtUtil.extractClaims(token);
 
         } catch (ExpiredJwtException e) {
 
@@ -188,9 +186,26 @@ public class JwtAuthenticationFilter implements WebFilter, Ordered {
         }
 
         // ====================================
-        // TOKEN VALID
+        // TOKEN VALID — FORWARD AUTH HEADERS
         // ====================================
-        return chain.filter(exchange);
+        String userId = claims.get("userId", String.class);
+        String adminId = claims.get("adminId", String.class);
+
+        ServerHttpRequest mutatedRequest = exchange.getRequest()
+                .mutate()
+                .headers(h -> {
+                    h.remove("X-User-Id");
+                    h.remove("X-Admin-Id");
+                    if (userId != null && !userId.isBlank()) {
+                        h.add("X-User-Id", userId);
+                    }
+                    if (adminId != null && !adminId.isBlank()) {
+                        h.add("X-Admin-Id", adminId);
+                    }
+                })
+                .build();
+
+        return chain.filter(exchange.mutate().request(mutatedRequest).build());
     }
 
     // ====================================

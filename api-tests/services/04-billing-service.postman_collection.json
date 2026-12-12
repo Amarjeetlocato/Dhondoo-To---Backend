@@ -1,0 +1,376 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0004-4000-8000-000000000004",
+    "name": "02.04_BillingService",
+    "description": "Full CRUD regression suite for BillingService: Plans (Create/GetById/Name/Type/Active/Deactivate/Activate), Transactions (Create/GetById/TxnId/Idempotency), Payments (Create/GetById/GatewayOrder/Retry/Success/GatewayPayment), Invoices (Create/GetById/Number/Txn/Customer/Cancel), Refunds (Create/GetById/Complete/GatewayRefund), Subscriptions (Create/Get/Activate/Pause/PayFailed/Expire/Cancel), Recurring.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 04-billing-service regression tests cannot run on production!');",
+          "}",
+          "const waitUntil = Number(pm.environment.get('billingWaitUntil') || 0);",
+          "const now = Date.now();",
+          "if (waitUntil > now) {",
+          "    const waitMs = Math.min(waitUntil - now, 62000);",
+          "    console.log('[BILLING RATE-LIMIT PACING] Waiting ' + Math.ceil(waitMs / 1000) + 's for Gateway ORDER window reset...');",
+          "    pm.environment.unset('billingWaitUntil');",
+          "    setTimeout(function () {}, waitMs);",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const remainingHeader = pm.response.headers.get('X-RateLimit-Remaining');",
+          "const remaining = remainingHeader !== undefined && remainingHeader !== null ? Number(remainingHeader) : NaN;",
+          "if (pm.response.code === 429) {",
+          "    const retryHeader = Number(pm.response.headers.get('Retry-After') || 60);",
+          "    pm.environment.set('billingWaitUntil', String(Date.now() + ((retryHeader + 1) * 1000)));",
+          "} else if (!Number.isNaN(remaining) && remaining <= 0) {",
+          "    pm.environment.set('billingWaitUntil', String(Date.now() + 61000));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[REG][BILL] 04.00 Auth Bootstrap (Login User)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "const d = pm.response.json().data;", "pm.environment.set('userToken', d.jwtToken);", "pm.environment.set('userId', d.userId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.01 Plan - Create Plan (POST /api/billing/plans)",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regPlanName', 'REG_PLAN_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create plan returns 201 Created', function () { pm.response.to.have.status(201); });", "pm.environment.set('regPlanId', pm.response.json().id);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/billing/plans?name={{regPlanName}}&description=Regression+Plan&amount=199.00&currency=INR&billingCycle=MONTHLY&planType=SHOP_PRO",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "billing", "plans"],
+          "query": [
+            { "key": "name", "value": "{{regPlanName}}" },
+            { "key": "description", "value": "Regression Plan" },
+            { "key": "amount", "value": "199.00" },
+            { "key": "currency", "value": "INR" },
+            { "key": "billingCycle", "value": "MONTHLY" },
+            { "key": "planType", "value": "SHOP_PRO" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.02 Plan - Get By ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get plan returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().id).to.eql(pm.environment.get('regPlanId'));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/plans/{{regPlanId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "{{regPlanId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.03 Plan - Get By Name",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get plan by name returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/plans/name/{{regPlanName}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "name", "{{regPlanName}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.04 Plan - Get By Type (SHOP_PRO)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get plans by type returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/plans/type/SHOP_PRO", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "type", "SHOP_PRO"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.05 Plan - Get Active Plans",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get active plans returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/plans/active", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "active"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.06 Plan - Deactivate & Re-Activate",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deactivate plan returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/plans/{{regPlanId}}/deactivate", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "{{regPlanId}}", "deactivate"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.07 Plan - Activate Plan",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Activate plan returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/plans/{{regPlanId}}/activate", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "{{regPlanId}}", "activate"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.08 Transaction - Create (POST /api/billing/transactions)",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const ts = Date.now();", "pm.environment.set('regIdempotencyKey', 'REG_IDEM_' + ts);", "pm.environment.set('regBillingRefId', 'REG_REF_' + ts);"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create transaction returns 201 Created', function () { pm.response.to.have.status(201); });", "const txn = pm.response.json();", "pm.environment.set('regTxnId', txn.id);", "pm.environment.set('regTxnCode', txn.transactionId);", "pm.environment.set('regTxnAmount', txn.amount);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"referenceType\": \"SUBSCRIPTION\",\n  \"referenceId\": \"{{regBillingRefId}}\",\n  \"purpose\": \"REGRESSION_TEST\",\n  \"amount\": 299.00,\n  \"currency\": \"INR\",\n  \"idempotencyKey\": \"{{regIdempotencyKey}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/transactions", "host": ["{{baseUrl}}"], "path": ["api", "billing", "transactions"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.09 Transaction - Get By UUID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get transaction by UUID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/transactions/{{regTxnId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "transactions", "{{regTxnId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.10 Transaction - Get By TransactionCode",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get transaction by code returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/transactions/transaction/{{regTxnCode}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "transactions", "transaction", "{{regTxnCode}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.11 Transaction - Read By Idempotency Key",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get by idempotency returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().id).to.eql(pm.environment.get('regTxnId'));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/transactions/idempotency/{{regIdempotencyKey}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "transactions", "idempotency", "{{regIdempotencyKey}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.12 Payment - Create Payment (POST /api/billing/payments)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create payment returns 201 Created', function () { pm.response.to.have.status(201); });", "const p = pm.response.json();", "pm.environment.set('regPaymentId', p.id);", "pm.environment.set('regGatewayOrderId', p.gatewayOrderId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"transactionId\": \"{{regTxnId}}\",\n  \"gateway\": \"RAZORPAY\",\n  \"amount\": {{regTxnAmount}},\n  \"currency\": \"INR\",\n  \"paymentMethod\": \"UPI\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/payments", "host": ["{{baseUrl}}"], "path": ["api", "billing", "payments"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.13 Payment - Get By ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get payment by ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/payments/{{regPaymentId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "payments", "{{regPaymentId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.14 Payment - Get By Gateway Order ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get payment by gateway order ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/payments/gateway-order/{{regGatewayOrderId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "payments", "gateway-order", "{{regGatewayOrderId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.15 Payment - Retry Payment",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Retry payment returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/payments/{{regPaymentId}}/retry", "host": ["{{baseUrl}}"], "path": ["api", "billing", "payments", "{{regPaymentId}}", "retry"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.16 Payment - Mark Success & Mark Transaction Paid",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regGatewayPayId', 'pay_reg_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Mark success returns 200 OK', function () { pm.response.to.have.status(200); });"] } }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/billing/payments/{{regPaymentId}}/success?gatewayPaymentId={{regGatewayPayId}}&gatewaySignature=sig_reg_test",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "billing", "payments", "{{regPaymentId}}", "success"],
+          "query": [{ "key": "gatewayPaymentId", "value": "{{regGatewayPayId}}" }, { "key": "gatewaySignature", "value": "sig_reg_test" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.17 Payment - Get By Gateway Payment ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get payment by gateway payment ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/payments/gateway-payment/{{regGatewayPayId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "payments", "gateway-payment", "{{regGatewayPayId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.18 Invoice - Create Invoice",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create invoice returns 200 OK', function () { pm.response.to.have.status(200); });", "const inv = pm.response.json();", "pm.environment.set('regInvoiceId', inv.id);", "pm.environment.set('regInvoiceNum', inv.invoiceNumber);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"transactionId\": \"{{regTxnId}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/invoices", "host": ["{{baseUrl}}"], "path": ["api", "billing", "invoices"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.19 Invoice - Get By ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get invoice by ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/invoices/{{regInvoiceId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "invoices", "{{regInvoiceId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.20 Invoice - Get By Invoice Number",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get invoice by number returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/invoices/number/{{regInvoiceNum}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "invoices", "number", "{{regInvoiceNum}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.21 Invoice - Get By Transaction ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get invoice by txn returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/invoices/transaction/{{regTxnId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "invoices", "transaction", "{{regTxnId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.22 Invoice - Get By Customer ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get invoices by customer returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/invoices/customer/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "invoices", "customer", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.23 Refund - Create Refund (POST /api/billing/refunds)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create refund returns 201 Created', function () { pm.response.to.have.status(201); });", "pm.environment.set('regRefundId', pm.response.json().id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"paymentId\": \"{{regPaymentId}}\",\n  \"amount\": 50.00,\n  \"reason\": \"Regression partial refund\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/refunds", "host": ["{{baseUrl}}"], "path": ["api", "billing", "refunds"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.24 Refund - Get By ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get refund by ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/refunds/{{regRefundId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "refunds", "{{regRefundId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.25 Refund - Complete Refund",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regGatewayRefundId', 'rfnd_reg_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Complete refund returns 200 OK', function () { pm.response.to.have.status(200); });"] } }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/billing/refunds/{{regRefundId}}/complete?gatewayRefundId={{regGatewayRefundId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "billing", "refunds", "{{regRefundId}}", "complete"],
+          "query": [{ "key": "gatewayRefundId", "value": "{{regGatewayRefundId}}" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.26 Refund - Get By Gateway Refund ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get refund by gateway ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/refunds/gateway-refund/{{regGatewayRefundId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "refunds", "gateway-refund", "{{regGatewayRefundId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.27a Invoice Cancel Setup - Create Txn",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const ts = Date.now();", "pm.environment.set('regCancelIdempotencyKey', 'REG_CANCEL_IDEM_' + ts);", "pm.environment.set('regCancelBillingRefId', 'REG_CANCEL_REF_' + ts);"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create cancel-test transaction returns 201 Created', function () { pm.response.to.have.status(201); });", "const txn = pm.response.json();", "pm.environment.set('regCancelTxnId', txn.id);", "pm.environment.set('regCancelTxnAmount', txn.amount);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"referenceType\": \"SUBSCRIPTION\",\n  \"referenceId\": \"{{regCancelBillingRefId}}\",\n  \"purpose\": \"REGRESSION_CANCEL_TEST\",\n  \"amount\": 299.00,\n  \"currency\": \"INR\",\n  \"idempotencyKey\": \"{{regCancelIdempotencyKey}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/transactions", "host": ["{{baseUrl}}"], "path": ["api", "billing", "transactions"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.27b Invoice Cancel Setup - Create Payment",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create cancel-test payment returns 201 Created', function () { pm.response.to.have.status(201); });", "pm.environment.set('regCancelPaymentId', pm.response.json().id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"transactionId\": \"{{regCancelTxnId}}\",\n  \"gateway\": \"RAZORPAY\",\n  \"amount\": {{regCancelTxnAmount}},\n  \"currency\": \"INR\",\n  \"paymentMethod\": \"UPI\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/payments", "host": ["{{baseUrl}}"], "path": ["api", "billing", "payments"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.27c Invoice Cancel Setup - Mark Payment Success",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regCancelGatewayPayId', 'pay_reg_cancel_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Mark cancel-test payment success returns 200 OK', function () { pm.response.to.have.status(200); });"] } }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/billing/payments/{{regCancelPaymentId}}/success?gatewayPaymentId={{regCancelGatewayPayId}}&gatewaySignature=sig_reg_cancel_test",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "billing", "payments", "{{regCancelPaymentId}}", "success"],
+          "query": [{ "key": "gatewayPaymentId", "value": "{{regCancelGatewayPayId}}" }, { "key": "gatewaySignature", "value": "sig_reg_cancel_test" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.27d Invoice Cancel Setup - Create Issued Invoice",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create cancel-test invoice returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.environment.set('regCancelInvoiceId', pm.response.json().id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"transactionId\": \"{{regCancelTxnId}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/invoices", "host": ["{{baseUrl}}"], "path": ["api", "billing", "invoices"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.27 Invoice - Cancel Issued Invoice",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cancel invoice returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().status).to.eql('CANCELLED');"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/invoices/{{regCancelInvoiceId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "billing", "invoices", "{{regCancelInvoiceId}}", "cancel"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.28 Subscription - Create",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regGatewaySubId', 'sub_reg_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create subscription returns 201 Created', function () { pm.response.to.have.status(201); });", "pm.environment.set('regSubId', pm.response.json().id);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"customerId\": \"{{userId}}\",\n  \"planId\": \"{{regPlanId}}\",\n  \"gateway\": \"RAZORPAY\",\n  \"gatewaySubscriptionId\": \"{{regGatewaySubId}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/billing/subscriptions", "host": ["{{baseUrl}}"], "path": ["api", "billing", "subscriptions"] }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.29 Subscription - Get By ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get subscription by ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/subscriptions/{{regSubId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "subscriptions", "{{regSubId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.30 Subscription - Get By Customer ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get subscriptions by customer returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/subscriptions/customer/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "subscriptions", "customer", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.31 Subscription - Get By Gateway ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get subscription by gateway ID returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/subscriptions/gateway/{{regGatewaySubId}}", "host": ["{{baseUrl}}"], "path": ["api", "billing", "subscriptions", "gateway", "{{regGatewaySubId}}"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.32 Subscription - Activate",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Activate subscription returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/billing/subscriptions/{{regSubId}}/activate?gatewaySubscriptionId={{regGatewaySubId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "billing", "subscriptions", "{{regSubId}}", "activate"],
+          "query": [{ "key": "gatewaySubscriptionId", "value": "{{regGatewaySubId}}" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][BILL] 04.33 Subscription - Pause",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Pause subscription returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/subscriptions/{{regSubId}}/pause", "host": ["{{baseUrl}}"], "path": ["api", "billing", "subscriptions", "{{regSubId}}", "pause"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.34 Subscription - Mark Payment Failed",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Mark subscription payment failed returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/subscriptions/{{regSubId}}/payment-failed", "host": ["{{baseUrl}}"], "path": ["api", "billing", "subscriptions", "{{regSubId}}", "payment-failed"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.35 Subscription - Cancel Subscription",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Cancel subscription returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/subscriptions/{{regSubId}}/cancel", "host": ["{{baseUrl}}"], "path": ["api", "billing", "subscriptions", "{{regSubId}}", "cancel"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.36 Recurring Billing - Process Due Check",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Recurring billing process returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/recurring/process", "host": ["{{baseUrl}}"], "path": ["api", "billing", "recurring", "process"] } }
+    },
+    {
+      "name": "[REG][BILL] 04.37 Cleanup - Deactivate Test Billing Plan",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deactivate plan returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/billing/plans/{{regPlanId}}/deactivate", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "{{regPlanId}}", "deactivate"] } }
+    }
+  ]
+}

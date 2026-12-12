@@ -1,0 +1,130 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0007-4000-8000-000000000007",
+    "name": "02.07_ChatService",
+    "description": "Full CRUD regression suite for Servicechat: Health, Business profile sync (Create/Read/Update), Send Messages (Text & Reply/Media), Read Messages, List Conversations (Auth/User/Summary/Legacy), Delete Conversation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 07-chat-service regression tests cannot run on production!');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[REG][CHAT] 07.00 Auth Bootstrap (Login User)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "const d = pm.response.json().data;", "pm.environment.set('userToken', d.jwtToken);", "pm.environment.set('userId', d.userId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][CHAT] 07.01 Chat Service Health",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Chat health returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().status).to.eql('UP');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/health", "host": ["{{baseUrl}}"], "path": ["api", "chat", "health"] } }
+    },
+    {
+      "name": "[REG][CHAT] 07.02 Business Chat Sync - Create Profile",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regChatBizId', 'REG_CHAT_BIZ_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Sync business profile returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().businessId).to.eql(pm.environment.get('regChatBizId'));"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regChatBizId}}\",\n  \"businessName\": \"Reg Chat Shop\",\n  \"description\": \"Regression chat profile\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/chat/businesses", "host": ["{{baseUrl}}"], "path": ["api", "chat", "businesses"] }
+      }
+    },
+    {
+      "name": "[REG][CHAT] 07.03 Business Chat Sync - Get Profile By ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get synced chat business returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().businessName).to.eql('Reg Chat Shop');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/businesses/{{regChatBizId}}", "host": ["{{baseUrl}}"], "path": ["api", "chat", "businesses", "{{regChatBizId}}"] } }
+    },
+    {
+      "name": "[REG][CHAT] 07.04 Business Chat Sync - Update Profile",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update chat business returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().description).to.eql('Updated regression chat profile');"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regChatBizId}}\",\n  \"businessName\": \"Reg Chat Shop Updated\",\n  \"description\": \"Updated regression chat profile\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/chat/businesses", "host": ["{{baseUrl}}"], "path": ["api", "chat", "businesses"] }
+      }
+    },
+    {
+      "name": "[REG][CHAT] 07.05 Message - Send Text Message (POST /api/chat/messages)",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["const u = pm.environment.get('userId');", "const peer = 'USER_REGPEER1';", "pm.environment.set('regChatPeerId', peer);", "const parts = [u, peer].sort();", "pm.environment.set('regChatConvId', parts[0] + '_' + parts[1]);"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Send message returns 200 OK', function () { pm.response.to.have.status(200); });", "const m = pm.response.json();", "pm.expect(m.id).to.be.a('string').and.not.empty;", "pm.environment.set('regChatMsgId', m.id);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"senderId\": \"{{userId}}\",\n  \"receiverId\": \"{{regChatPeerId}}\",\n  \"text\": \"Hello from regression test\",\n  \"messageType\": \"TEXT\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/chat/messages", "host": ["{{baseUrl}}"], "path": ["api", "chat", "messages"] }
+      }
+    },
+    {
+      "name": "[REG][CHAT] 07.06 Message - Send Reply Message (POST /api/chat/messages)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Send reply message returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().replyToMessageId).to.eql(pm.environment.get('regChatMsgId'));"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"senderId\": \"{{regChatPeerId}}\",\n  \"receiverId\": \"{{userId}}\",\n  \"text\": \"Reply from peer\",\n  \"messageType\": \"TEXT\",\n  \"replyToMessageId\": \"{{regChatMsgId}}\",\n  \"replyPreview\": \"Hello from regression test\",\n  \"replySenderId\": \"{{userId}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/chat/messages", "host": ["{{baseUrl}}"], "path": ["api", "chat", "messages"] }
+      }
+    },
+    {
+      "name": "[REG][CHAT] 07.07 Message - Send Message to Business ID (Checks conversation_id length)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Send message to businessId returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"senderId\": \"{{userId}}\",\n  \"receiverId\": \"{{regChatBizId}}\",\n  \"text\": \"Shop inquiry message\",\n  \"messageType\": \"TEXT\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/chat/messages", "host": ["{{baseUrl}}"], "path": ["api", "chat", "messages"] }
+      }
+    },
+    {
+      "name": "[REG][CHAT] 07.08 Messages - Get Conversation Messages (Paginated)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get conversation messages returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().content).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/conversations/{{regChatConvId}}/messages?page=0&size=20", "host": ["{{baseUrl}}"], "path": ["api", "chat", "conversations", "{{regChatConvId}}", "messages"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "20" }] } }
+    },
+    {
+      "name": "[REG][CHAT] 07.09 Conversations - List Authenticated User Conversations",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/conversations", "host": ["{{baseUrl}}"], "path": ["api", "chat", "conversations"] } }
+    },
+    {
+      "name": "[REG][CHAT] 07.10 Conversations - Get User Conversations With Messages",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get user conversations with messages returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/users/{{userId}}/conversations", "host": ["{{baseUrl}}"], "path": ["api", "chat", "users", "{{userId}}", "conversations"] } }
+    },
+    {
+      "name": "[REG][CHAT] 07.11 Conversations - Get User Conversations Summary",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/users/{{userId}}/conversations/summary", "host": ["{{baseUrl}}"], "path": ["api", "chat", "users", "{{userId}}", "conversations", "summary"] } }
+    },
+    {
+      "name": "[REG][CHAT] 07.12 Conversations - Legacy User Conversations (/conversations/user/{userId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get legacy user conversations returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json()).to.be.an('array');"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/conversations/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "chat", "conversations", "user", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][CHAT] 07.13 Cleanup - Delete Test Conversation",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete conversation returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().success).to.eql(true);"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/chat/conversations/{{regChatConvId}}", "host": ["{{baseUrl}}"], "path": ["api", "chat", "conversations", "{{regChatConvId}}"] } }
+    }
+  ]
+}

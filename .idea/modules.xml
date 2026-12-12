@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/BillingService/BillingService.iml" filepath="$PROJECT_DIR$/BillingService/BillingService.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/Dhondoo-To---Backend.iml" filepath="$PROJECT_DIR$/.idea/Dhondoo-To---Backend.iml" />
+      <module fileurl="file://$PROJECT_DIR$/Locato-constants/Locato-constants.iml" filepath="$PROJECT_DIR$/Locato-constants/Locato-constants.iml" />
+      <module fileurl="file://$PROJECT_DIR$/Notification-Service/Notification-Service.iml" filepath="$PROJECT_DIR$/Notification-Service/Notification-Service.iml" />
+      <module fileurl="file://$PROJECT_DIR$/OrderService/OrderService.iml" filepath="$PROJECT_DIR$/OrderService/OrderService.iml" />
+      <module fileurl="file://$PROJECT_DIR$/Servicechat/Servicechat.iml" filepath="$PROJECT_DIR$/Servicechat/Servicechat.iml" />
+      <module fileurl="file://$PROJECT_DIR$/SuperUSer/SuperUSer.iml" filepath="$PROJECT_DIR$/SuperUSer/SuperUSer.iml" />
+      <module fileurl="file://$PROJECT_DIR$/service-registry/src/main/main.iml" filepath="$PROJECT_DIR$/service-registry/src/main/main.iml" />
+      <module fileurl="file://$PROJECT_DIR$/Gateway/src/main/main2.iml" filepath="$PROJECT_DIR$/Gateway/src/main/main2.iml" />
+      <module fileurl="file://$PROJECT_DIR$/BusinessOperationService/src/main/main3.iml" filepath="$PROJECT_DIR$/BusinessOperationService/src/main/main3.iml" />
+      <module fileurl="file://$PROJECT_DIR$/shop-service/shop-service.iml" filepath="$PROJECT_DIR$/shop-service/shop-service.iml" />
+      <module fileurl="file://$PROJECT_DIR$/Gateway/src/test/test.iml" filepath="$PROJECT_DIR$/Gateway/src/test/test.iml" />
+      <module fileurl="file://$PROJECT_DIR$/BusinessOperationService/src/test/test2.iml" filepath="$PROJECT_DIR$/BusinessOperationService/src/test/test2.iml" />
+      <module fileurl="file://$PROJECT_DIR$/service-registry/src/test/test3.iml" filepath="$PROJECT_DIR$/service-registry/src/test/test3.iml" />
+      <module fileurl="file://$PROJECT_DIR$/userRegistry/userRegistry.iml" filepath="$PROJECT_DIR$/userRegistry/userRegistry.iml" />
+    </modules>
+  </component>
+</project>

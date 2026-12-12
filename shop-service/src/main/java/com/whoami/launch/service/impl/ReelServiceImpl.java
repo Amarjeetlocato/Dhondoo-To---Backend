@@ -130,6 +130,11 @@ public class ReelServiceImpl implements ReelService {
             changes.append("reelDescription,");
         }
 
+        if (reelDetails.getReelTitle() != null) {
+            existingReel.setReelTitle(reelDetails.getReelTitle());
+            changes.append("reelTitle,");
+        }
+
         if (reelDetails.getReelReviews() != null) {
             existingReel.setReelReviews(reelDetails.getReelReviews());
             changes.append("reelReviews,");

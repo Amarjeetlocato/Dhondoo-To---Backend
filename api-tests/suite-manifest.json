@@ -1,0 +1,109 @@
+{
+  "name": "Dhondoo API Test Suite (Parent Manifest)",
+  "version": "2.0.0",
+  "description": "Maven-style parent manifest that registers every microservice test module (unique Postman JSON + unique DFD) in exact execution order.",
+  "masterCollection": "dhondoo-api-tests.postman_collection.json",
+  "masterDfd": "TEST_FLOW_AND_DFD.md",
+  "modules": [
+    {
+      "id": "00-smoke-public",
+      "alias": "smoke",
+      "tier": "smoke",
+      "folderName": "01_Smoke",
+      "prodAllowed": true,
+      "collection": "services/00-smoke-public.postman_collection.json",
+      "dfd": "services/00-smoke-public.dfd.md",
+      "description": "40 read-only public API & security gate checks across Gateway, Shop, Nearby, Reviews, QR /s/{slug}, Billing plans, Auth validation probes."
+    },
+    {
+      "id": "01-user-registry",
+      "alias": "user-registry",
+      "tier": "regression",
+      "folderName": "02_Regression/02.01_UserRegistry",
+      "prodAllowed": false,
+      "collection": "services/01-user-registry.postman_collection.json",
+      "dfd": "services/01-user-registry.dfd.md",
+      "description": "Auth & User Account lifecycle (register, verify-otp, login, me/home, refresh, forgot-password, verify-reset-otp, update-password, google auth, change-email, delete /me)."
+    },
+    {
+      "id": "02-shop-service",
+      "alias": "shop-service",
+      "tier": "regression",
+      "folderName": "02_Regression/02.02_ShopService",
+      "prodAllowed": false,
+      "collection": "services/02-shop-service.postman_collection.json",
+      "dfd": "services/02-shop-service.dfd.md",
+      "description": "All 12 shop-service controllers CRUD + validation (Business, Product, Service, Reel, ReelLike, ReelComment, Review, Follower, CustomerProfile, Location, Report, CrashLog)."
+    },
+    {
+      "id": "03-order-service",
+      "alias": "order-service",
+      "tier": "regression",
+      "folderName": "02_Regression/02.03_OrderService",
+      "prodAllowed": false,
+      "collection": "services/03-order-service.postman_collection.json",
+      "dfd": "services/03-order-service.dfd.md",
+      "description": "OrderService controllers CRUD & lifecycle (Cart, Orders, Delivery Estimate, Tracking, Receipt Order, Analytics)."
+    },
+    {
+      "id": "04-billing-service",
+      "alias": "billing-service",
+      "tier": "regression",
+      "folderName": "02_Regression/02.04_BillingService",
+      "prodAllowed": false,
+      "collection": "services/04-billing-service.postman_collection.json",
+      "dfd": "services/04-billing-service.dfd.md",
+      "description": "BillingService controllers CRUD & lifecycle (Plans, Transactions, Payments, Invoices, Subscriptions, Refunds, Recurring)."
+    },
+    {
+      "id": "05-business-ops-service",
+      "alias": "business-ops-service",
+      "tier": "regression",
+      "folderName": "02_Regression/02.05_BusinessOperationService",
+      "prodAllowed": false,
+      "collection": "services/05-business-ops-service.postman_collection.json",
+      "dfd": "services/05-business-ops-service.dfd.md",
+      "description": "BusinessOperationService controllers CRUD (Applications, Documents, Verifications, Capabilities, UpdateRequests, Audits, EnterpriseAppointments)."
+    },
+    {
+      "id": "06-notification-service",
+      "alias": "notification-service",
+      "tier": "regression",
+      "folderName": "02_Regression/02.06_NotificationService",
+      "prodAllowed": false,
+      "collection": "services/06-notification-service.postman_collection.json",
+      "dfd": "services/06-notification-service.dfd.md",
+      "description": "Notification-Service controllers CRUD (Notifications, NotificationPreferences, DeviceTokens, ActivityLogs)."
+    },
+    {
+      "id": "07-chat-service",
+      "alias": "chat-service",
+      "tier": "regression",
+      "folderName": "02_Regression/02.07_ChatService",
+      "prodAllowed": false,
+      "collection": "services/07-chat-service.postman_collection.json",
+      "dfd": "services/07-chat-service.dfd.md",
+      "description": "Servicechat controllers CRUD (Health, BusinessChat sync, Messages, Conversations)."
+    },
+    {
+      "id": "08-superuser-admin",
+      "alias": "superuser-admin",
+      "tier": "regression",
+      "folderName": "02_Regression/02.08_SuperUserAdmin",
+      "prodAllowed": false,
+      "collection": "services/08-superuser-admin.postman_collection.json",
+      "dfd": "services/08-superuser-admin.dfd.md",
+      "description": "SuperUSer Admin controllers (AdminAuth, Dashboard, AdminShop, AdminUser, AdminBilling, Audit, Security)."
+    },
+    {
+      "id": "09-e2e-integration",
+      "alias": "integration",
+      "tier": "integration",
+      "folderName": "03_Integration",
+      "prodAllowed": false,
+      "collection": "services/09-e2e-integration.postman_collection.json",
+      "dfd": "services/09-e2e-integration.dfd.md",
+      "description": "Chained cross-service end-to-end journey across UserRegistry -> Shop -> Order -> BusinessOps -> Cross-role Security -> Cleanup."
+    }
+  ]
+}

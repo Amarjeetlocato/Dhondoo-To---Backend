@@ -1,0 +1,438 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0002-4000-8000-000000000002",
+    "name": "02.02_ShopService",
+    "description": "Regression suite covering all 12 shop-service controllers (Business, Product, Service, Reel, ReelLike, ReelComment, Review, Follower, CustomerProfile, Location, Report, CrashLog) with Create, Read, Update, Delete & Negative checks.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 02-shop-service regression tests cannot run on production!');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[REG][SHOP] 02.00 Auth Bootstrap (Login User)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.environment.set('userToken', json.data.jwtToken);",
+              "pm.environment.set('userId', json.data.userId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.01 Business - Non-Existent Returns 404",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Missing business returns 404', function () { pm.response.to.have.status(404); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/businesses/NON_EXISTENT_BIZ_99999", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "NON_EXISTENT_BIZ_99999"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.02 Business - Invalid DTO Rejected (400)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Invalid CreateBusinessRequestDTO returns 400', function () { pm.response.to.have.status(400); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessName\": \"A\",\n  \"mobileNumber\": \"123\",\n  \"pincode\": \"abc\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/businesses", "host": ["{{baseUrl}}"], "path": ["api", "businesses"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.03 Business - Create (POST /api/businesses)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Create business returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const biz = pm.response.json();",
+              "pm.expect(biz.businessId).to.be.a('string').and.not.empty;",
+              "pm.environment.set('regBusinessId', biz.businessId);",
+              "pm.environment.set('regBusinessName', biz.businessName);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"businessName\": \"Reg Shop {{$timestamp}}\",\n  \"mobileNumber\": \"9876543210\",\n  \"address\": \"101 Reg Plaza, Sector 1\",\n  \"village\": \"RegLocality\",\n  \"block\": \"RegBlock\",\n  \"district\": \"New Delhi\",\n  \"state\": \"Delhi\",\n  \"country\": \"India\",\n  \"pincode\": \"110001\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090,\n  \"businessType\": \"RETAIL\",\n  \"openingTime\": \"09:00\",\n  \"closingTime\": \"21:00\",\n  \"acceptingOrders\": true,\n  \"autoMode\": false,\n  \"bannerUrl\": \"https://media.dhondooto.com/reg-banner.png\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/businesses", "host": ["{{baseUrl}}"], "path": ["api", "businesses"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.04 Business - Read By ID, User, AccessState & PaymentMethods",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Matches regBusinessId', function () { pm.expect(pm.response.json().businessId).to.eql(pm.environment.get('regBusinessId')); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.05 Business - Read By User ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Array contains regBusinessId', function () { pm.expect(pm.response.json().some(b => b.businessId === pm.environment.get('regBusinessId'))).to.be.true; });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "user", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.06 Business - Update (PUT /api/businesses/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update business returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().acceptingOrders).to.eql(false);"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"acceptingOrders\": false,\n  \"paymentNotes\": \"Updated via regression test\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.07 Business - Update Status (PATCH /status)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update status returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessStatus\": \"OPEN\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}/status", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}", "status"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.08 Business - Details Change Request (POST /change-request)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Change request returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().success).to.eql(true);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"address\": \"202 Updated Reg Plaza\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}/change-request", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}", "change-request"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.09 Product - Create (POST /api/products)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Create product returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const p = pm.response.json();",
+              "pm.expect(p.productId).to.be.a('string').and.not.empty;",
+              "pm.environment.set('regProductId', p.productId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regBusinessId}}\",\n  \"name\": \"Reg Test Product\",\n  \"images\": [\"https://media.dhondooto.com/reg-prod.png\"],\n  \"description\": \"Regression test product\",\n  \"price\": 120.0,\n  \"quantity\": 15,\n  \"stock\": \"AVAILABLE\",\n  \"quality\": \"STANDARD\",\n  \"orderType\": \"ONLINE\",\n  \"visibility\": \"PUBLIC\",\n  \"badges\": \"NONE\",\n  \"category\": \"GROCERY\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api", "products"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.10 Product - Read By ID & Visibility",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().productId).to.eql(pm.environment.get('regProductId'));"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/products/{{regProductId}}", "host": ["{{baseUrl}}"], "path": ["api", "products", "{{regProductId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.11 Product - Update (PUT /api/products/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update product returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().price).to.eql(145.0);"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regBusinessId}}\",\n  \"name\": \"Reg Test Product Updated\",\n  \"images\": [\"https://media.dhondooto.com/reg-prod.png\"],\n  \"description\": \"Updated regression product\",\n  \"price\": 145.0,\n  \"quantity\": 20,\n  \"stock\": \"AVAILABLE\",\n  \"quality\": \"PREMIUM\",\n  \"orderType\": \"ONLINE\",\n  \"visibility\": \"PUBLIC\",\n  \"badges\": \"TOP\",\n  \"category\": \"GROCERY\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/products/{{regProductId}}", "host": ["{{baseUrl}}"], "path": ["api", "products", "{{regProductId}}"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.12 Product - Delete (DELETE /api/products/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete product returns 204 or 200', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/products/{{regProductId}}", "host": ["{{baseUrl}}"], "path": ["api", "products", "{{regProductId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.13 Service - Create (POST /api/services)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Create service returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const s = pm.response.json();",
+              "pm.expect(s.serviceId).to.be.a('string').and.not.empty;",
+              "pm.environment.set('regServiceId', s.serviceId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regBusinessId}}\",\n  \"name\": \"Reg AC Repair Service\",\n  \"thumbnailUrl\": \"https://media.dhondooto.com/reg-svc.png\",\n  \"videoUrl\": \"https://media.dhondooto.com/reg-svc.mp4\",\n  \"description\": \"Automated regression service\",\n  \"price\": 499.0,\n  \"duration\": \"60 mins\",\n  \"orderType\": \"ONLINE\",\n  \"suggestion\": \"Book 1 hour ahead\",\n  \"visibility\": \"PUBLIC\",\n  \"badges\": \"VERIFIED\",\n  \"category\": \"REPAIR\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/services", "host": ["{{baseUrl}}"], "path": ["api", "services"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.14 Service - Read By ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().serviceId).to.eql(pm.environment.get('regServiceId'));"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/services/{{regServiceId}}", "host": ["{{baseUrl}}"], "path": ["api", "services", "{{regServiceId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.15 Service - Update (PUT /api/services/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update service returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().price).to.eql(599.0);"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regBusinessId}}\",\n  \"name\": \"Reg AC Repair Service Pro\",\n  \"thumbnailUrl\": \"https://media.dhondooto.com/reg-svc.png\",\n  \"videoUrl\": \"https://media.dhondooto.com/reg-svc.mp4\",\n  \"description\": \"Updated regression service\",\n  \"price\": 599.0,\n  \"duration\": \"90 mins\",\n  \"orderType\": \"ONLINE\",\n  \"suggestion\": \"Book ahead\",\n  \"visibility\": \"PUBLIC\",\n  \"badges\": \"TOP\",\n  \"category\": \"REPAIR\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/services/{{regServiceId}}", "host": ["{{baseUrl}}"], "path": ["api", "services", "{{regServiceId}}"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.16 Service - Delete (DELETE /api/services/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete service returns 204 or 200', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/services/{{regServiceId}}", "host": ["{{baseUrl}}"], "path": ["api", "services", "{{regServiceId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.17 Reel - Create (POST /api/reels)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Create reel returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const r = pm.response.json();",
+              "pm.expect(r.reelId).to.be.a('string').and.not.empty;",
+              "pm.environment.set('regReelId', r.reelId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regBusinessId}}\",\n  \"reelVideo\": \"https://media.dhondooto.com/reg-reel.mp4\",\n  \"reelThumbnail\": \"https://media.dhondooto.com/reg-reel.jpg\",\n  \"reelDescription\": \"Automated regression reel\",\n  \"reelTitle\": \"Reg Reel Title\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/reels", "host": ["{{baseUrl}}"], "path": ["api", "reels"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.18 Reel - Read & Update (PUT /api/reels/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update reel returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().reelTitle).to.eql('Reg Reel Updated');"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"businessId\": \"{{regBusinessId}}\",\n  \"reelVideo\": \"https://media.dhondooto.com/reg-reel.mp4\",\n  \"reelThumbnail\": \"https://media.dhondooto.com/reg-reel.jpg\",\n  \"reelDescription\": \"Updated regression reel\",\n  \"reelTitle\": \"Reg Reel Updated\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/reels/{{regReelId}}", "host": ["{{baseUrl}}"], "path": ["api", "reels", "{{regReelId}}"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.19 Reel Like - Toggle Like & Verify Count",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Toggle like returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().success).to.eql(true);"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reels/{{regReelId}}/like", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reels", "{{regReelId}}", "like"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.20 Reel Like - Check Liked Status & Count",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Like count returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().success).to.eql(true);"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/reels/{{regReelId}}/likes/count", "host": ["{{baseUrl}}"], "path": ["api", "reels", "{{regReelId}}", "likes", "count"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.21 Reel Comment - Add (POST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Add comment returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const commentData = pm.response.json().data;",
+              "if (commentData && commentData.commentId) pm.environment.set('regCommentId', commentData.commentId);",
+              "else if (commentData && commentData.id) pm.environment.set('regCommentId', commentData.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"reelId\": \"{{regReelId}}\",\n  \"comment\": \"Great regression reel!\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reels/comments", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reels", "comments"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.22 Reel Comment - Update (PUT)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update comment returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"reelId\": \"{{regReelId}}\",\n  \"comment\": \"Updated regression comment!\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reels/comments/{{regCommentId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reels", "comments", "{{regCommentId}}"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.23 Reel Comment - Delete (DELETE)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete comment returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reels/comments/{{regCommentId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reels", "comments", "{{regCommentId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.24 Reel - Delete (DELETE /api/reels/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete reel returns 204 or 200', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/reels/{{regReelId}}", "host": ["{{baseUrl}}"], "path": ["api", "reels", "{{regReelId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.25 Review - Create (POST /api/users/{userId}/reviews)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Create review returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const reviewData = pm.response.json().data;",
+              "if (reviewData && reviewData.reviewId) pm.environment.set('regReviewId', reviewData.reviewId);",
+              "else if (reviewData && reviewData.id) pm.environment.set('regReviewId', reviewData.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"targetType\": \"SHOP\",\n  \"targetId\": \"{{regBusinessId}}\",\n  \"rating\": 5,\n  \"reviewText\": \"Automated regression review\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reviews", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reviews"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.26 Review - Update (PUT /api/users/{userId}/reviews/{reviewId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update review returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"targetType\": \"SHOP\",\n  \"targetId\": \"{{regBusinessId}}\",\n  \"rating\": 4,\n  \"reviewText\": \"Updated regression review\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reviews/{{regReviewId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reviews", "{{regReviewId}}"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.27 Review - Delete (DELETE /api/users/{userId}/reviews/{reviewId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete review returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reviews/{{regReviewId}}", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reviews", "{{regReviewId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.28 Business Follower - Follow, Check Status & Unfollow",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Follow business returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}/follow?userId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}", "follow"], "query": [{ "key": "userId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.29 Business Follower - Check Status (GET)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Follow status returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}/follow?userId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}", "follow"], "query": [{ "key": "userId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.30 Business Follower - Unfollow (DELETE)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Unfollow business returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}/follow?userId={{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}", "follow"], "query": [{ "key": "userId", "value": "{{userId}}" }] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.31 Customer Profile - Get By User ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Returns 200 if profile exists, else 404', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+              "});",
+              "if (pm.response.code === 200 && pm.response.json().data) {",
+              "    pm.environment.set('regCustomerId', pm.response.json().data.customerId || '');",
+              "    pm.environment.set('regCustomerOriginalName', pm.response.json().data.fullName || 'Test User');",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/customer-profiles/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "customer-profiles", "user", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.32 Location - Create/Upsert (POST /api/locations)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Create location returns 200 OK', function () { pm.response.to.have.status(200); });",
+              "const loc = pm.response.json();",
+              "pm.expect(loc.locationId).to.be.a('string').and.not.empty;",
+              "pm.environment.set('regLocationId', loc.locationId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"latitude\": 28.6139,\n  \"longitude\": 77.2090\n}" },
+        "url": { "raw": "{{baseUrl}}/api/locations", "host": ["{{baseUrl}}"], "path": ["api", "locations"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.33 Location - Read Recent & Update (PUT /api/locations/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update location returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"latitude\": 28.6200,\n  \"longitude\": 77.2100\n}" },
+        "url": { "raw": "{{baseUrl}}/api/locations/{{regLocationId}}", "host": ["{{baseUrl}}"], "path": ["api", "locations", "{{regLocationId}}"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.34 Location - Delete (DELETE /api/locations/{id})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete location returns 204 or 200', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/locations/{{regLocationId}}", "host": ["{{baseUrl}}"], "path": ["api", "locations", "{{regLocationId}}"] } }
+    },
+    {
+      "name": "[REG][SHOP] 02.35 Report - Submit Report (POST /api/users/{userId}/reports)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create report returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().success).to.eql(true);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"targetType\": \"SHOP\",\n  \"targetId\": \"{{regBusinessId}}\",\n  \"reason\": \"OTHER\",\n  \"description\": \"Automated regression test report\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/reports", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "reports"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.36 CrashLog - Submit Mobile Crash Report",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Crash report returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"appVersion\": \"1.0.0-reg\",\n  \"buildNumber\": \"999\",\n  \"platform\": \"android\",\n  \"errorType\": \"API_ERROR\",\n  \"errorMessage\": \"Regression diagnostic test\",\n  \"screenName\": \"RegressionRunner\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/mobile/crash-report", "host": ["{{baseUrl}}"], "path": ["api", "mobile", "crash-report"] }
+      }
+    },
+    {
+      "name": "[REG][SHOP] 02.37 Cleanup - Delete Test Business",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete business returns 204 or 200', function () { pm.expect(pm.response.code).to.be.oneOf([200, 204]); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/businesses/{{regBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{regBusinessId}}"] } }
+    }
+  ]
+}

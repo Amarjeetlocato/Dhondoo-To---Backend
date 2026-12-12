@@ -23,13 +23,16 @@ public class ConversationController {
 
     @GetMapping("/conversations")
     public ResponseEntity<List<ConversationDTO>> listConversations(
-            Principal principal) {
+            Principal principal,
+            @RequestHeader(value = "X-User-Id", required = false) String headerUserId) {
 
-        if (principal == null) {
+        String userId = principal != null
+                ? principal.getName()
+                : (headerUserId != null && !headerUserId.isBlank() ? headerUserId : null);
+
+        if (userId == null) {
             return ResponseEntity.ok(List.of());
         }
-
-        String userId = principal.getName();
 
         List<Conversation> conversations =
                 conversationRepository.findByParticipantsContaining(userId);

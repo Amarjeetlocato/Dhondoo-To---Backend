@@ -1,0 +1,170 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0006-4000-8000-000000000006",
+    "name": "02.06_NotificationService",
+    "description": "Full CRUD regression suite for Notification-Service: Notifications (Create/GetById/List/Unread/ByType/UnreadCount/HasUnread/MarkRead/MarkAllRead/Delete), Preferences (Get/Update/Check/Reset), Device Tokens (Register/Get/HasActive/Deactivate/Remove), and Activity Logs (List/Count).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const envName = pm.environment.get('envName') || '';",
+          "if (envName.toLowerCase() === 'production') {",
+          "    throw new Error('SAFETY BLOCK: 06-notification-service regression tests cannot run on production!');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "[REG][NOTIF] 06.00 Auth Bootstrap (Login User)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.response.to.have.status(200);", "const d = pm.response.json().data;", "pm.environment.set('userToken', d.jwtToken);", "pm.environment.set('userId', d.userId);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
+      }
+    },
+    {
+      "name": "[REG][NOTIF] 06.01 Notification - Create (POST /internal-api/notifications)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Create notification returns 201 Created', function () { pm.response.to.have.status(201); });", "const d = pm.response.json().data;", "if (d && d.notificationId) pm.environment.set('regNotifId', d.notificationId);", "else if (d && d.id) pm.environment.set('regNotifId', d.id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"title\": \"Regression Test Alert\",\n  \"message\": \"Automated notification verification\",\n  \"type\": \"SYSTEM\",\n  \"sendPush\": false\n}" },
+        "url": { "raw": "{{baseUrl}}/api/notifications/internal-api/notifications", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "internal-api", "notifications"] }
+      }
+    },
+    {
+      "name": "[REG][NOTIF] 06.02 Notification - Get By ID (GET /{notificationId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get notification by ID returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().success).to.eql(true);"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/{{regNotifId}}", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "{{regNotifId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.03 Notification - Get User List (GET /user/{userId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get user notifications returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().success).to.eql(true);"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/user/{{userId}}?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "user", "{{userId}}"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.04 Notification - Get Unread List (GET /unread/{userId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get unread notifications returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/unread/{{userId}}?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "unread", "{{userId}}"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.05 Notification - Get By Type (GET /user/{userId}/type)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get notifications by type returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/user/{{userId}}/type?type=SYSTEM&page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "user", "{{userId}}", "type"], "query": [{ "key": "type", "value": "SYSTEM" }, { "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.06 Notification - Get Unread Count",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Unread count returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/unread-count/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "unread-count", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.07 Notification - Has Unread (GET /has-unread/{userId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Has unread returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/has-unread/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "has-unread", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.08 Notification - Mark Single Read (PUT /read/{notificationId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Mark read returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/read/{{regNotifId}}", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "read", "{{regNotifId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.09 Notification - Mark All Read (PUT /read-all/{userId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Mark all read returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/read-all/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "read-all", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.10 Notification - Delete (DELETE /{notificationId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Delete notification returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/notifications/{{regNotifId}}", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "{{regNotifId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.11 Preferences - Get User Preferences",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get preferences returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/preferences/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "preferences", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.12 Preferences - Update (PUT /api/preferences/{userId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Update preferences returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "body": { "mode": "raw", "raw": "{\n  \"orderNotification\": true,\n  \"chatNotification\": true,\n  \"promotionNotification\": false\n}" },
+        "url": { "raw": "{{baseUrl}}/api/preferences/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "preferences", "{{userId}}"] }
+      }
+    },
+    {
+      "name": "[REG][NOTIF] 06.13 Preferences - Check Type Enabled (GET /{userId}/check/{type})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Check notification type returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/preferences/{{userId}}/check/ORDER", "host": ["{{baseUrl}}"], "path": ["api", "preferences", "{{userId}}", "check", "ORDER"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.14 Preferences - Reset to Default (POST /reset/{userId})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Reset preferences returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/preferences/reset/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "preferences", "reset", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.15 Device Token - Register (POST /register)",
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["pm.environment.set('regFcmToken', 'fcm_reg_token_' + Date.now());"] } },
+        { "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Register token returns 201 Created', function () { pm.response.to.have.status(201); });", "const d = pm.response.json().data;", "if (d && (d.tokenId || d.id)) pm.environment.set('regDeviceTokenId', d.tokenId || d.id);"] } }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/device-tokens/register?userId={{userId}}&deviceToken={{regFcmToken}}&deviceType=Android",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "device-tokens", "register"],
+          "query": [{ "key": "userId", "value": "{{userId}}" }, { "key": "deviceToken", "value": "{{regFcmToken}}" }, { "key": "deviceType", "value": "Android" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][NOTIF] 06.16 Device Token - Get User Tokens",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get user tokens returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/device-tokens/user/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "device-tokens", "user", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.17 Device Token - Has Active Tokens",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Has active tokens returns 200 OK', function () { pm.response.to.have.status(200); });", "pm.expect(pm.response.json().data).to.eql(true);"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/device-tokens/has-active/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "device-tokens", "has-active", "{{userId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.18 Device Token - Deactivate Token",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deactivate device token returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "PUT", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/device-tokens/deactivate/{{regDeviceTokenId}}", "host": ["{{baseUrl}}"], "path": ["api", "device-tokens", "deactivate", "{{regDeviceTokenId}}"] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.19 Device Token - Remove Cleanup",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Remove device token returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/device-tokens/remove?userId={{userId}}&deviceToken={{regFcmToken}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "device-tokens", "remove"],
+          "query": [{ "key": "userId", "value": "{{userId}}" }, { "key": "deviceToken", "value": "{{regFcmToken}}" }]
+        }
+      }
+    },
+    {
+      "name": "[REG][NOTIF] 06.20 Activity Logs - Get User Logs",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get activity logs returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/activity-logs/user/{{userId}}?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "activity-logs", "user", "{{userId}}"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[REG][NOTIF] 06.21 Activity Logs - Get Activity Count",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Get activity count returns 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }], "url": { "raw": "{{baseUrl}}/api/activity-logs/count/{{userId}}", "host": ["{{baseUrl}}"], "path": ["api", "activity-logs", "count", "{{userId}}"] } }
+    }
+  ]
+}

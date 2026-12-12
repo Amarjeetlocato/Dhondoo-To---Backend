@@ -48,15 +48,15 @@ public class Message {
     private String messageId;
 
     /**
-     * User Registry identity of sender.
+     * User Registry or Business identity of sender.
      */
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 50)
     private String senderId;
 
     /**
-     * User Registry identity of receiver.
+     * User Registry or Business identity of receiver.
      */
-    @Column(nullable = false, length = 30)
+    @Column(nullable = false, length = 50)
     private String receiverId;
 
     @Column(columnDefinition = "TEXT")

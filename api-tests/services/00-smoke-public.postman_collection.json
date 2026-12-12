@@ -1,0 +1,525 @@
+{
+  "info": {
+    "_postman_id": "d100d000-0000-4000-8000-000000000000",
+    "name": "01_Smoke",
+    "description": "Comprehensive read-only verification of ALL public APIs across Gateway, Shop, Nearby, Reviews, QR Redirect (/s/{slug}), Public Storefront, Billing Plans, Auth validation reachability, and JWT Security Gates. Safe for both Development and Production.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "[SMOKE] 01.01 Gateway Public Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Gateway reports UP', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.status).to.eql('UP');",
+              "    pm.expect(json.service).to.eql('gateway');",
+              "});",
+              "pm.test('Response time < 3000ms', function () { pm.expect(pm.response.responseTime).to.be.below(3000); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/public/health", "host": ["{{baseUrl}}"], "path": ["public", "health"] }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.02 Gateway Actuator Health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Actuator status is UP', function () { pm.expect(pm.response.json().status).to.eql('UP'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/actuator/health", "host": ["{{baseUrl}}"], "path": ["actuator", "health"] }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.03 Businesses Public List (Discover businessId & slug)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array & captures businessId/slug if present', function () {",
+              "    const list = pm.response.json();",
+              "    pm.expect(list).to.be.an('array');",
+              "    pm.environment.set('hasDiscoveredBusiness', 'false');",
+              "    pm.environment.set('hasDiscoveredSlug', 'false');",
+              "    if (list.length > 0) {",
+              "        if (list[0].businessId) { pm.environment.set('discoveredBusinessId', list[0].businessId); pm.environment.set('hasDiscoveredBusiness', 'true'); }",
+              "        if (list[0].slug) { pm.environment.set('discoveredBusinessSlug', list[0].slug); pm.environment.set('hasDiscoveredSlug', 'true'); }",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/businesses", "host": ["{{baseUrl}}"], "path": ["api", "businesses"] }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.04 Shops Alias List",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/shops", "host": ["{{baseUrl}}"], "path": ["api", "shops"] }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.05 Products Public List (Discover productId)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array & captures productId', function () {",
+              "    const list = pm.response.json();",
+              "    pm.expect(list).to.be.an('array');",
+              "    pm.environment.set('hasDiscoveredProduct', 'false');",
+              "    if (list.length > 0 && list[0].productId) {",
+              "        pm.environment.set('discoveredProductId', list[0].productId);",
+              "        pm.environment.set('hasDiscoveredProduct', 'true');",
+              "        if (pm.environment.get('hasDiscoveredBusiness') !== 'true' && list[0].businessId) {",
+              "            pm.environment.set('discoveredBusinessId', list[0].businessId);",
+              "            pm.environment.set('hasDiscoveredBusiness', 'true');",
+              "        }",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/products", "host": ["{{baseUrl}}"], "path": ["api", "products"] }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.06 Services Public List (Discover serviceId)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array & captures serviceId', function () {",
+              "    const list = pm.response.json();",
+              "    pm.expect(list).to.be.an('array');",
+              "    pm.environment.set('hasDiscoveredService', 'false');",
+              "    if (list.length > 0 && list[0].serviceId) {",
+              "        pm.environment.set('discoveredServiceId', list[0].serviceId);",
+              "        pm.environment.set('hasDiscoveredService', 'true');",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/services", "host": ["{{baseUrl}}"], "path": ["api", "services"] }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.07 Reels Public List (Discover reelId)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array & captures reelId', function () {",
+              "    const list = pm.response.json();",
+              "    pm.expect(list).to.be.an('array');",
+              "    pm.environment.set('hasDiscoveredReel', 'false');",
+              "    if (list.length > 0 && list[0].reelId) {",
+              "        pm.environment.set('discoveredReelId', list[0].reelId);",
+              "        pm.environment.set('hasDiscoveredReel', 'true');",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/reels", "host": ["{{baseUrl}}"], "path": ["api", "reels"] }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.08 Nearby Shops",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array', function () {",
+              "    const list = pm.response.json();",
+              "    pm.expect(list).to.be.an('array');",
+              "    if (list.length > 0 && pm.environment.get('hasDiscoveredBusiness') !== 'true' && list[0].businessId) {",
+              "        pm.environment.set('discoveredBusinessId', list[0].businessId);",
+              "        pm.environment.set('hasDiscoveredBusiness', 'true');",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/nearby/shops?latitude={{testLat}}&longitude={{testLng}}&radiusKm=10&limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "nearby", "shops"],
+          "query": [{ "key": "latitude", "value": "{{testLat}}" }, { "key": "longitude", "value": "{{testLng}}" }, { "key": "radiusKm", "value": "10" }, { "key": "limit", "value": "10" }]
+        }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.09 Nearby Products",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/nearby/products?latitude={{testLat}}&longitude={{testLng}}&radiusKm=10&limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "nearby", "products"],
+          "query": [{ "key": "latitude", "value": "{{testLat}}" }, { "key": "longitude", "value": "{{testLng}}" }, { "key": "radiusKm", "value": "10" }, { "key": "limit", "value": "10" }]
+        }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.10 Nearby Services",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/nearby/services?latitude={{testLat}}&longitude={{testLng}}&radiusKm=10&limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "nearby", "services"],
+          "query": [{ "key": "latitude", "value": "{{testLat}}" }, { "key": "longitude", "value": "{{testLng}}" }, { "key": "radiusKm", "value": "10" }, { "key": "limit", "value": "10" }]
+        }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.11 Nearby Reels",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/nearby/reels?latitude={{testLat}}&longitude={{testLng}}&radiusKm=10&limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "nearby", "reels"],
+          "query": [{ "key": "latitude", "value": "{{testLat}}" }, { "key": "longitude", "value": "{{testLng}}" }, { "key": "radiusKm", "value": "10" }, { "key": "limit", "value": "10" }]
+        }
+      }
+    },
+    {
+      "name": "[SMOKE] 01.12 Business By ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hasBiz = pm.environment.get('hasDiscoveredBusiness') === 'true';",
+              "pm.test('Route responds properly (200 if business exists, else 404)', function () {",
+              "    if (hasBiz) { pm.response.to.have.status(200); pm.expect(pm.response.json().businessId).to.eql(pm.environment.get('discoveredBusinessId')); }",
+              "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/businesses/{{discoveredBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{discoveredBusinessId}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.13 Business Access State",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "pm.test('Returns businessId access state object', function () { const json = pm.response.json(); pm.expect(json.businessId).to.be.a('string'); pm.expect(json).to.have.property('verified'); });"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/businesses/{{discoveredBusinessId}}/access-state", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{discoveredBusinessId}}", "access-state"] } }
+    },
+    {
+      "name": "[SMOKE] 01.14 Business Payment Methods",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hasBiz = pm.environment.get('hasDiscoveredBusiness') === 'true';",
+              "pm.test('Returns payment methods (200 if business exists, else 404)', function () {",
+              "    if (hasBiz) { pm.response.to.have.status(200); pm.expect(pm.response.json().businessId).to.eql(pm.environment.get('discoveredBusinessId')); }",
+              "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/businesses/{{discoveredBusinessId}}/payment-methods", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "{{discoveredBusinessId}}", "payment-methods"] } }
+    },
+    {
+      "name": "[SMOKE] 01.15 Businesses Search Query",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/businesses/search/query?query=a", "host": ["{{baseUrl}}"], "path": ["api", "businesses", "search", "query"], "query": [{ "key": "query", "value": "a" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.16 Product By ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hasProd = pm.environment.get('hasDiscoveredProduct') === 'true';",
+              "pm.test('Returns product (200 if exists, else 404)', function () {",
+              "    if (hasProd) { pm.response.to.have.status(200); pm.expect(pm.response.json().productId).to.eql(pm.environment.get('discoveredProductId')); }",
+              "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/products/{{discoveredProductId}}", "host": ["{{baseUrl}}"], "path": ["api", "products", "{{discoveredProductId}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.17 Products By Business ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/products/business/{{discoveredBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "products", "business", "{{discoveredBusinessId}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.18 Products Search Query",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/products/search/query?query=a", "host": ["{{baseUrl}}"], "path": ["api", "products", "search", "query"], "query": [{ "key": "query", "value": "a" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.19 Service By ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hasSvc = pm.environment.get('hasDiscoveredService') === 'true';",
+              "pm.test('Returns service (200 if exists, else 404)', function () {",
+              "    if (hasSvc) { pm.response.to.have.status(200); pm.expect(pm.response.json().serviceId).to.eql(pm.environment.get('discoveredServiceId')); }",
+              "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/services/{{discoveredServiceId}}", "host": ["{{baseUrl}}"], "path": ["api", "services", "{{discoveredServiceId}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.20 Services By Business ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/services/business/{{discoveredBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "services", "business", "{{discoveredBusinessId}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.21 Services Search Query",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/services/search/query?query=a", "host": ["{{baseUrl}}"], "path": ["api", "services", "search", "query"], "query": [{ "key": "query", "value": "a" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.22 Reel By ID",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hasReel = pm.environment.get('hasDiscoveredReel') === 'true';",
+              "pm.test('Returns reel (200 if exists, else 404)', function () {",
+              "    if (hasReel) { pm.response.to.have.status(200); pm.expect(pm.response.json().reelId).to.eql(pm.environment.get('discoveredReelId')); }",
+              "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/reels/{{discoveredReelId}}", "host": ["{{baseUrl}}"], "path": ["api", "reels", "{{discoveredReelId}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.23 Reels By Business ID",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/reels/business/{{discoveredBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "reels", "business", "{{discoveredBusinessId}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.24 Reel Comments Public List",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/reels/{{discoveredReelId}}/comments?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "reels", "{{discoveredReelId}}", "comments"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.25 Reels Search Query",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/reels/search/query?query=a", "host": ["{{baseUrl}}"], "path": ["api", "reels", "search", "query"], "query": [{ "key": "query", "value": "a" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.26 Reviews List (SHOP)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns ApiResponse wrapper', function () { pm.expect(pm.response.json().success).to.eql(true); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/reviews?targetType=SHOP&targetId={{discoveredBusinessId}}&page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "reviews"], "query": [{ "key": "targetType", "value": "SHOP" }, { "key": "targetId", "value": "{{discoveredBusinessId}}" }, { "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.27 Reviews Stats (SHOP)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns ApiResponse wrapper', function () { pm.expect(pm.response.json().success).to.eql(true); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/reviews/stats?targetType=SHOP&targetId={{discoveredBusinessId}}", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "stats"], "query": [{ "key": "targetType", "value": "SHOP" }, { "key": "targetId", "value": "{{discoveredBusinessId}}" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.28 QR Short Link Redirect (/s/{slug})",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const hasSlug = pm.environment.get('hasDiscoveredSlug') === 'true';", "pm.test('QR route rewrites to PublicBusinessController (never 401 or 500)', function () {", "    if (hasSlug) { pm.response.to.have.status(200); pm.expect(pm.response.json().slug).to.eql(pm.environment.get('discoveredBusinessSlug')); }", "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }", "});"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/s/{{discoveredBusinessSlug}}", "host": ["{{baseUrl}}"], "path": ["s", "{{discoveredBusinessSlug}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.29 Public Storefront Business By Slug",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const hasSlug = pm.environment.get('hasDiscoveredSlug') === 'true';", "pm.test('Public business storefront responds', function () {", "    if (hasSlug) { pm.response.to.have.status(200); }", "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }", "});"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/public/businesses/{{discoveredBusinessSlug}}", "host": ["{{baseUrl}}"], "path": ["api", "public", "businesses", "{{discoveredBusinessSlug}}"] } }
+    },
+    {
+      "name": "[SMOKE] 01.30 Public Storefront Products By Slug",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const hasSlug = pm.environment.get('hasDiscoveredSlug') === 'true';", "pm.test('Public storefront products respond', function () {", "    if (hasSlug) { pm.response.to.have.status(200); }", "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }", "});"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/public/businesses/{{discoveredBusinessSlug}}/products?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "public", "businesses", "{{discoveredBusinessSlug}}", "products"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.31 Public Storefront Services By Slug",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const hasSlug = pm.environment.get('hasDiscoveredSlug') === 'true';", "pm.test('Public storefront services respond', function () {", "    if (hasSlug) { pm.response.to.have.status(200); }", "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }", "});"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/public/businesses/{{discoveredBusinessSlug}}/services?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "public", "businesses", "{{discoveredBusinessSlug}}", "services"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.32 Public Storefront Reels By Slug",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const hasSlug = pm.environment.get('hasDiscoveredSlug') === 'true';", "pm.test('Public storefront reels respond', function () {", "    if (hasSlug) { pm.response.to.have.status(200); }", "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }", "});"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/public/businesses/{{discoveredBusinessSlug}}/reels?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "public", "businesses", "{{discoveredBusinessSlug}}", "reels"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.33 Public Storefront Reviews By Slug",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const hasSlug = pm.environment.get('hasDiscoveredSlug') === 'true';", "pm.test('Public storefront reviews respond', function () {", "    if (hasSlug) { pm.response.to.have.status(200); }", "    else { pm.expect(pm.response.code).to.be.oneOf([200, 404]); }", "});"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/public/businesses/{{discoveredBusinessSlug}}/reviews?page=0&size=10", "host": ["{{baseUrl}}"], "path": ["api", "public", "businesses", "{{discoveredBusinessSlug}}", "reviews"], "query": [{ "key": "page", "value": "0" }, { "key": "size", "value": "10" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.34 Billing Active Plans (Gateway -> BillingService)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });", "pm.test('Returns JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/billing/plans/active", "host": ["{{baseUrl}}"], "path": ["api", "billing", "plans", "active"] } }
+    },
+    {
+      "name": "[SMOKE] 01.35 Auth Register Reachability Probe (Empty Body -> 400 Validation, Zero DB Write)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Gateway routes /api/auth/register -> UserRegistry validation (400 Bad Request)', function () { pm.response.to.have.status(400); });", "pm.test('Validation response format matches ApiResponse', function () { pm.expect(pm.response.json().success).to.eql(false); });"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] } }
+    },
+    {
+      "name": "[SMOKE] 01.36 Auth Login Reachability Probe (Empty Body -> 400 Validation)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Gateway routes /api/auth/login -> UserRegistry validation (400 Bad Request)', function () { pm.response.to.have.status(400); });"] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{}" }, "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] } }
+    },
+    {
+      "name": "[SMOKE] 01.37 Security Gate - Protected Orders Route Rejects Missing JWT",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Protected order route returns 401 Unauthorized without JWT', function () { pm.response.to.have.status(401); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/orders/customer?customerId=smoke_check", "host": ["{{baseUrl}}"], "path": ["api", "orders", "customer"], "query": [{ "key": "customerId", "value": "smoke_check" }] } }
+    },
+    {
+      "name": "[SMOKE] 01.38 Security Gate - Protected Notifications Route Rejects Missing JWT",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Protected notification route returns 401 Unauthorized without JWT', function () { pm.response.to.have.status(401); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/notifications/user/smoke_check", "host": ["{{baseUrl}}"], "path": ["api", "notifications", "user", "smoke_check"] } }
+    },
+    {
+      "name": "[SMOKE] 01.39 Security Gate - Protected Chat Route Rejects Missing JWT",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Protected chat route returns 401 Unauthorized without JWT', function () { pm.response.to.have.status(401); });"] } }],
+      "request": { "method": "GET", "header": [], "url": { "raw": "{{baseUrl}}/api/chat/conversations", "host": ["{{baseUrl}}"], "path": ["api", "chat", "conversations"] } }
+    },
+    {
+      "name": "[SMOKE] 01.40 Security Gate - Protected Admin Route Rejects Missing JWT",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Admin route returns 401 Unauthorized without JWT', function () { pm.response.to.have.status(401); });"] } }],
+      "request": { "method": "GET", "header": [{ "key": "X-Internal-Api-Key", "value": "{{internalApiKey}}" }], "url": { "raw": "{{baseUrl}}/admin/shops", "host": ["{{baseUrl}}"], "path": ["admin", "shops"] } }
+    }
+  ]
+}
