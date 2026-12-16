@@ -219,6 +219,11 @@ public class BusinessServiceImpl implements BusinessService {
                     businessDetails.getUpiId2());
         }
 
+        if (businessDetails.getDailyStatus() != null) {
+            existingBusiness.setDailyStatus(businessDetails.getDailyStatus());
+            existingBusiness.setDailyStatusTime(java.time.LocalDateTime.now());
+        }
+
         if (businessDetails.getPaymentQrCode1Url() != null) {
             existingBusiness.setPaymentQrCode1Url(
                     businessDetails.getPaymentQrCode1Url());

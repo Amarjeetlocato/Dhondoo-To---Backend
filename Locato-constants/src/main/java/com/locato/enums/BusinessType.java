@@ -14,5 +14,7 @@ public enum BusinessType {
 
     SERVICE,
 
+    STREET_VENDOR,
+
     OTHER
 }

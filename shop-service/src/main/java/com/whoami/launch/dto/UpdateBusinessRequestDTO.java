@@ -32,4 +32,5 @@ public class UpdateBusinessRequestDTO {
     private String paymentQrCode2Url;
     private String paymentNotes;
     private String socialLinks;
+    private String dailyStatus;
 }

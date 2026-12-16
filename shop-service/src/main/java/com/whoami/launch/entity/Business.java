@@ -196,6 +196,15 @@ public class Business {
     private String bannerUrl;
 
     /**
+     * Daily morning status text / location update posted by shopkeeper.
+     */
+    @Column(name = "daily_status", length = 1000)
+    private String dailyStatus;
+
+    @Column(name = "daily_status_time")
+    private java.time.LocalDateTime dailyStatusTime;
+
+    /**
      * Generate business identity automatically.
      */
     @PrePersist

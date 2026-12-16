@@ -8,5 +8,6 @@ public enum BusinessType {
     B2B_SUPPLIER,
     RETAIL,
     SERVICE,
+    STREET_VENDOR,
     OTHER
 }

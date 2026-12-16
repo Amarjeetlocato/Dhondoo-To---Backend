@@ -196,6 +196,9 @@ public class BusinessController {
         businessDetails.setPaymentQrCode2Url(request.getPaymentQrCode2Url());
         businessDetails.setPaymentNotes(request.getPaymentNotes());
         businessDetails.setSocialLinks(request.getSocialLinks());
+        if (request.getDailyStatus() != null) {
+            businessDetails.setDailyStatus(request.getDailyStatus());
+        }
 
         Business updatedBusiness = businessService.updateBusiness(businessId, businessDetails);
         if (updatedBusiness != null) {

@@ -23,6 +23,11 @@ public class NearbyController {
 
     private final NearbyService nearbyService;
 
+    private double clampRadius(Double radiusKm) {
+        if (radiusKm == null || radiusKm <= 0) return 1.0;
+        return Math.min(radiusKm, 9.0);
+    }
+
     // ================= NEARBY SHOPS =================
 
     @GetMapping("/shops")
@@ -36,7 +41,7 @@ public class NearbyController {
                 nearbyService.findNearbyBusiness(
                         latitude,
                         longitude,
-                        radiusKm,
+                        clampRadius(radiusKm),
                         limit
                 )
         );
@@ -55,7 +60,7 @@ public class NearbyController {
                 nearbyService.findNearbyProducts(
                         latitude,
                         longitude,
-                        radiusKm,
+                        clampRadius(radiusKm),
                         limit
                 )
         );
@@ -74,7 +79,7 @@ public class NearbyController {
                 nearbyService.findNearbyServices(
                         latitude,
                         longitude,
-                        radiusKm,
+                        clampRadius(radiusKm),
                         limit
                 )
         );
@@ -93,7 +98,7 @@ public class NearbyController {
                 nearbyService.findNearbyReels(
                         latitude,
                         longitude,
-                        radiusKm,
+                        clampRadius(radiusKm),
                         limit
                 )
         );

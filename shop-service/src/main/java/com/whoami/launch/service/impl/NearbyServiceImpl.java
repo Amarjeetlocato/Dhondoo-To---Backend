@@ -414,7 +414,7 @@ public class NearbyServiceImpl implements NearbyService {
         if (radiusKm == null || radiusKm <= 0) {
             return 1.0;
         }
-        return Math.min(radiusKm, 100.0);
+        return Math.min(radiusKm, 9.0);
     }
 
     private int normalizeLimit(int limit) {

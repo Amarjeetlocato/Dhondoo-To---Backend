@@ -187,7 +187,8 @@ public class ReelServiceImpl implements ReelService {
 
     @Override
     public List<Reel> getAllReels() {
-        return reelRepository.findAll();
+        java.time.LocalDateTime cutoff = java.time.LocalDateTime.now().minusHours(24);
+        return reelRepository.findActiveExploreReels(cutoff);
     }
 
     @Override
