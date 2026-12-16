@@ -1,5 +1,6 @@
 package com.whoami.launch.entity;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -44,10 +45,16 @@ public class Reel {
     @Column(nullable = false)
     private Long reelLikes = 0L;
 
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
     @PrePersist
     protected void prePersist() {
         if (reelId == null) {
             reelId = "REEL_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+        }
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
         }
     }
 }
