@@ -1,10 +1,12 @@
 package com.whoami.launch.security;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
 
 import javax.crypto.SecretKey;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import io.jsonwebtoken.*;
@@ -13,18 +15,15 @@ import io.jsonwebtoken.security.Keys;
 @Component
 public class JwtHelper {
 
-    private static final String SECRET =
-            "SuperUserAdminSecretKeyMustBeAtLeast256BitsLongForJwtSigning123";
+    @Value("${jwt.secret:WHOAMI_SUPERUSER_SECRET_KEY_2026_VERY_SECURE_TOKEN_STRING}")
+    private String secret = "WHOAMI_SUPERUSER_SECRET_KEY_2026_VERY_SECURE_TOKEN_STRING";
 
-    private static final long ACCESS_TOKEN_VALIDITY =
-            1000 * 60 * 60;
+    private static final long ACCESS_TOKEN_VALIDITY = 1000 * 60 * 60; // 1 Hour
 
-    private static final long REFRESH_TOKEN_VALIDITY =
-            1000L * 60 * 60 * 24 * 7;
+    private static final long REFRESH_TOKEN_VALIDITY = 1000L * 60 * 60 * 24 * 7; // 7 Days
 
     private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(
-                SECRET.getBytes());
+        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateToken(
