@@ -18,6 +18,7 @@ public class RefreshToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(length = 1000, nullable = false)
     private String token;
 
     private LocalDateTime expiryDate;

@@ -64,13 +64,15 @@ public class AdminShopService {
     }
 
     public PageResponse<BusinessResponseDTO> getAllBusinesses(int page, int size) {
-        List<BusinessResponseDTO> list = new ArrayList<>();
-        return new PageResponse<>(list, page, size, 0L, 0, true);
+        List<BusinessResponseDTO> list = com.whoami.launch.consumer.SuperUserEventConsumer.getRecordedBusinesses();
+        return new PageResponse<>(list, page, size, (long) list.size(), 1, true);
     }
 
     public PageResponse<BusinessResponseDTO> getPendingVerifications(int page, int size) {
-        List<BusinessResponseDTO> pendingList = new ArrayList<>();
-        return new PageResponse<>(pendingList, page, size, 0L, 0, true);
+        List<BusinessResponseDTO> pendingList = com.whoami.launch.consumer.SuperUserEventConsumer.getRecordedBusinesses().stream()
+                .filter(b -> "PENDING".equalsIgnoreCase(b.getVerificationStatus()))
+                .toList();
+        return new PageResponse<>(pendingList, page, size, (long) pendingList.size(), 1, true);
     }
 
     /**
@@ -246,18 +248,12 @@ public class AdminShopService {
     }
 
     public PageResponse<PaymentEvent> getPaymentTransactions(int page, int size) {
-        return new PageResponse<>(new ArrayList<>(), page, size, 0L, 0, true);
+        List<PaymentEvent> list = com.whoami.launch.consumer.PaymentEventConsumer.getRecordedPayments();
+        return new PageResponse<>(list, page, size, (long) list.size(), 1, true);
     }
 
     public BillingSummaryDTO getBillingSummary() {
-        return BillingSummaryDTO.builder()
-                .totalRevenue(new BigDecimal("0.00"))
-                .totalRefunds(new BigDecimal("0.00"))
-                .successfulTransactions(0L)
-                .failedTransactions(0L)
-                .activeSubscriptions(0L)
-                .totalOrders(0L)
-                .build();
+        return com.whoami.launch.consumer.PaymentEventConsumer.calculateBillingSummary();
     }
 
     public void cancelBusinessSubscription(String businessId, String reason) {

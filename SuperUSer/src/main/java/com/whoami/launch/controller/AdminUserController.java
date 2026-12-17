@@ -1,6 +1,5 @@
 package com.whoami.launch.controller;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
@@ -12,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.whoami.launch.consumer.SuperUserEventConsumer;
 import com.whoami.launch.dto.ApiResponse;
 import com.whoami.launch.dto.UserResponseDto;
 import com.whoami.launch.service.KafkaEventPublisherService;
@@ -27,14 +27,20 @@ public class AdminUserController {
 
     @GetMapping
     public ResponseEntity<List<UserResponseDto>> getAllUsers() {
-        List<UserResponseDto> users = new ArrayList<>();
+        List<UserResponseDto> users = SuperUserEventConsumer.getRecordedUsers();
         return ResponseEntity.ok(users);
     }
 
     @GetMapping("/{userId}")
     public ResponseEntity<UserResponseDto> getUser(@PathVariable String userId) {
-        UserResponseDto user = new UserResponseDto();
-        user.setUserId(userId);
+        UserResponseDto user = SuperUserEventConsumer.getRecordedUsers().stream()
+                .filter(u -> u.getUserId().equals(userId))
+                .findFirst()
+                .orElseGet(() -> {
+                    UserResponseDto dto = new UserResponseDto();
+                    dto.setUserId(userId);
+                    return dto;
+                });
         return ResponseEntity.ok(user);
     }
 
