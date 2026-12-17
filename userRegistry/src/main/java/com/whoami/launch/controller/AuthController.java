@@ -105,10 +105,24 @@ public class AuthController {
         }
     }
 
-    // ================= GET ALL USERS =================
+    // ================= GET ALL USERS (ADMIN PROTECTED) =================
 
     @GetMapping("/all-users")
-    public ResponseEntity<ApiResponse<java.util.List<UserResponse>>> getAllUsers() {
+    public ResponseEntity<ApiResponse<java.util.List<UserResponse>>> getAllUsers(
+            jakarta.servlet.http.HttpServletRequest request
+    ) {
+        String adminId = request.getHeader("X-Admin-Id");
+        if (adminId == null || adminId.isBlank()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(
+                            new ApiResponse<>(
+                                    false,
+                                    "Admin access required",
+                                    null
+                            )
+                    );
+        }
+
         return ResponseEntity.ok(
                 new ApiResponse<>(
                         true,

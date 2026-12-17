@@ -2,7 +2,6 @@ package com.whoami.launch.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -54,7 +53,7 @@ public class SecurityConfig {
             // Authorization
             .authorizeHttpRequests(auth -> auth
 
-                    // Public APIs
+                    // Public & Admin Gateway APIs
                     .requestMatchers(
                             "/api/auth/register",
                             "/api/auth/login",
@@ -64,16 +63,18 @@ public class SecurityConfig {
                             "/api/auth/forgot-password",
                             "/api/auth/verify-reset-otp",
                             "/api/auth/update-password",
-                            "/api/auth/refresh"
+                            "/api/auth/refresh",
+                            "/api/auth/all-users"
                     ).permitAll()
 
-                    // Preflight requests
+                    // Preflight & Actuator
                     .requestMatchers(
-        "/actuator/health",
-                     "/actuator/health/**",
+                            "/actuator/health",
+                            "/actuator/health/**",
                             "/actuator/prometheus"
                     ).permitAll()
-                    // Protected APIs
+
+                    // Protected User APIs
                     .anyRequest().authenticated()
             )
 
