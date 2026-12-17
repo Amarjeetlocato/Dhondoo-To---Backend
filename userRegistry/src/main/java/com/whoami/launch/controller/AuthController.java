@@ -105,6 +105,19 @@ public class AuthController {
         }
     }
 
+    // ================= GET ALL USERS =================
+
+    @GetMapping("/all-users")
+    public ResponseEntity<ApiResponse<java.util.List<UserResponse>>> getAllUsers() {
+        return ResponseEntity.ok(
+                new ApiResponse<>(
+                        true,
+                        "All users fetched",
+                        userService.getAllUsers()
+                )
+        );
+    }
+
     // ================= GET USER BY ID =================
 
     @GetMapping("/{userId}")
