@@ -7,19 +7,16 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.whoami.billing.domain.entity.BillingTransactionStatus;
 import com.whoami.billing.domain.entity.Payment;
 import com.whoami.billing.domain.entity.PaymentGateway;
 import com.whoami.billing.domain.entity.PaymentStatus;
-import com.whoami.billing.dto.request.CreateBillingRequest;
 import com.whoami.billing.dto.request.CreatePaymentRequest;
-import com.whoami.billing.dto.response.BillingTransactionResponse;
 import com.whoami.billing.dto.response.PaymentResponse;
 import com.whoami.billing.gateway.PaymentGatewayClient;
 import com.whoami.billing.gateway.PaymentGatewayFactory;
 import com.whoami.billing.kafka.BillingEventProducer;
 import com.whoami.billing.repository.PaymentRepository;
-import com.whoami.billing.service.BillingTransactionService;
+import com.whoami.billing.service.BillingPlanService;
 import com.whoami.billing.service.PaymentService;
 import com.whoami.billing.service.SubscriptionService;
 
@@ -34,7 +31,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository repository;
     private final BillingEventProducer billingEventProducer;
-    private final BillingTransactionService billingTransactionService;
+    private final BillingPlanService billingPlanService;
     private final SubscriptionService subscriptionService;
     private final PaymentGatewayFactory paymentGatewayFactory;
 
@@ -42,79 +39,23 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentResponse create(CreatePaymentRequest request) {
 
-        BillingTransactionResponse transaction;
-        try {
-            transaction = billingTransactionService.getById(request.getTransactionId());
-        } catch (Exception e) {
-            log.info("BillingTransaction not found for ID: {}. Auto-creating pending transaction.", request.getTransactionId());
-            transaction = billingTransactionService.create(CreateBillingRequest.builder()
-                    .customerId("USER_" + request.getTransactionId().toString().substring(0, 8))
-                    .referenceType("PAYMENT")
-                    .referenceId(request.getTransactionId().toString())
-                    .purpose("ORDER_CHECKOUT")
-                    .amount(request.getAmount())
-                    .currency(request.getCurrency())
-                    .idempotencyKey(request.getTransactionId().toString())
-                    .build());
-        }
+        BigDecimal finalAmount = billingPlanService.getAmountByPlanType(request.getPlanType());
+        
+        PaymentGatewayClient gatewayClient = paymentGatewayFactory.getClient(request.getGateway());
 
-        String finalCurrency = (request.getCurrency() != null && !request.getCurrency().isBlank())
-                ? request.getCurrency()
-                : transaction.getCurrency();
-
-        BigDecimal finalAmount = request.getAmount() != null
-                ? request.getAmount()
-                : transaction.getAmount();
-
-        if (!transaction.getCurrency().equalsIgnoreCase(finalCurrency)) {
-            throw new IllegalArgumentException(
-                    "Payment currency does not match billing transaction currency"
-            );
-        }
-
-        if (transaction.getAmount().compareTo(finalAmount) != 0) {
-            throw new IllegalArgumentException(
-                    "Payment amount (" + finalAmount + ") does not match server-enforced billing transaction amount (" + transaction.getAmount() + ")"
-            );
-        }
-
-        BillingTransactionStatus transactionStatus =
-                transaction.getStatus();
-
-        if (transactionStatus == BillingTransactionStatus.PAID
-                || transactionStatus == BillingTransactionStatus.REFUNDED
-                || transactionStatus == BillingTransactionStatus.PARTIALLY_REFUNDED) {
-            throw new IllegalStateException(
-                    "Payment cannot be created for transaction with status: "
-                            + transactionStatus
-            );
-        }
-
-        Payment existingPayment =
-                repository.findFirstByTransactionId(
-                        request.getTransactionId()
-                ).orElse(null);
-
-        if (existingPayment != null) {
-            return mapToResponse(existingPayment);
-        }
-
-        PaymentGatewayClient gatewayClient =
-                paymentGatewayFactory.getClient(request.getGateway());
-
-        String gatewayOrderId =
-                gatewayClient.createPaymentOrder(
-                        transaction.getTransactionId(),
-                        finalAmount,
-                        finalCurrency
-                );
+        String gatewayOrderId = gatewayClient.createPaymentOrder(
+                UUID.randomUUID().toString(),
+                finalAmount,
+                request.getCurrency()
+        );
 
         Payment payment = Payment.builder()
-                .transactionId(request.getTransactionId())
+                .customerId(request.getCustomerId())
+                .planType(request.getPlanType())
                 .gateway(request.getGateway())
                 .gatewayOrderId(gatewayOrderId)
                 .amount(finalAmount)
-                .currency(finalCurrency)
+                .currency(request.getCurrency())
                 .paymentMethod(request.getPaymentMethod())
                 .status(PaymentStatus.CREATED)
                 .build();
@@ -122,9 +63,9 @@ public class PaymentServiceImpl implements PaymentService {
         Payment saved = repository.save(payment);
 
         log.info(
-                "Payment created: paymentId={}, transactionId={}, gateway={}, gatewayOrderId={}",
+                "Payment created: paymentId={}, customerId={}, gateway={}, gatewayOrderId={}",
                 saved.getId(),
-                saved.getTransactionId(),
+                saved.getCustomerId(),
                 saved.getGateway(),
                 saved.getGatewayOrderId()
         );
@@ -145,9 +86,17 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setStatus(PaymentStatus.SUCCESS);
         payment.setGatewayPaymentId(gatewayPaymentId);
         payment.setGatewaySignature(gatewaySignature);
+        payment.setPaidAt(LocalDateTime.now());
 
         Payment saved = repository.save(payment);
-        billingTransactionService.markAsPaid(saved.getTransactionId());
+        
+        if ("VERIFICATION".equalsIgnoreCase(saved.getPlanType())) {
+            // Emitting event directly
+            // Example: billingEventProducer.sendVerificationPaidEvent(saved.getCustomerId());
+        } else {
+            // Calling subscription service
+            // subscriptionService.activateOrExtend(saved.getCustomerId(), saved.getPlanType());
+        }
 
         return mapToResponse(saved);
     }
@@ -155,7 +104,6 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public PaymentResponse markPaymentFailed(UUID paymentId, String reason) {
-
         Payment payment = repository.findById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
 
@@ -163,8 +111,6 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setFailureReason(reason);
 
         Payment saved = repository.save(payment);
-        billingTransactionService.markAsFailed(saved.getTransactionId());
-
         return mapToResponse(saved);
     }
 
@@ -173,11 +119,8 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentResponse markAsRefunded(UUID paymentId) {
         Payment payment = repository.findById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
-
         payment.setStatus(PaymentStatus.REFUNDED);
         Payment saved = repository.save(payment);
-        billingTransactionService.markAsRefunded(saved.getTransactionId());
-
         return mapToResponse(saved);
     }
 
@@ -186,24 +129,15 @@ public class PaymentServiceImpl implements PaymentService {
     public PaymentResponse markAsPartiallyRefunded(UUID paymentId) {
         Payment payment = repository.findById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
-
         payment.setStatus(PaymentStatus.PARTIALLY_REFUNDED);
         Payment saved = repository.save(payment);
-        billingTransactionService.markAsPartiallyRefunded(saved.getTransactionId());
-
         return mapToResponse(saved);
     }
 
     @Override
     @Transactional
     public PaymentResponse retryPayment(UUID paymentId) {
-        Payment payment = repository.findById(paymentId)
-                .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
-
-        payment.setStatus(PaymentStatus.PENDING);
-        Payment saved = repository.save(payment);
-
-        return mapToResponse(saved);
+        throw new UnsupportedOperationException("Retry functionality needs redesign.");
     }
 
     @Override
@@ -213,107 +147,42 @@ public class PaymentServiceImpl implements PaymentService {
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
 
         if (payment.getStatus() != PaymentStatus.SUCCESS) {
-            throw new IllegalStateException("Only successful payments can be refunded. Current status: " + payment.getStatus());
+            throw new IllegalStateException("Only successful payments can be refunded.");
         }
 
-        BillingTransactionResponse transaction = billingTransactionService.getById(payment.getTransactionId());
-        String purpose = transaction.getPurpose() != null ? transaction.getPurpose().toUpperCase().trim() : "";
-        String refType = transaction.getReferenceType() != null ? transaction.getReferenceType().toUpperCase().trim() : "";
+        PaymentGatewayClient gatewayClient = paymentGatewayFactory.getClient(payment.getGateway());
+        gatewayClient.refundPayment(payment.getGatewayPaymentId(), payment.getAmount());
 
-        BigDecimal refundableAmount;
-        boolean isPartial;
-
-        if (purpose.contains("COMBO") || refType.contains("COMBO")) {
-            // Special Combo Offer Refund Policy:
-            // Total Paid: ₹399.00
-            // Non-Refundable Verification Processing Fee: ₹149.00 (deducted/retained)
-            // Amount Returned to Customer: Exactly ₹250.00
-            refundableAmount = new BigDecimal("250.00");
-            isPartial = true;
-        } else if (purpose.contains("VERIFICATION") || refType.contains("VERIFICATION")) {
-            // Standalone Verification Fee: Strictly Non-Refundable
-            throw new IllegalStateException("Business verification processing fee of ₹149.00 is strictly non-refundable.");
-        } else {
-            // Standalone Subscription or other payments: Full refund
-            refundableAmount = payment.getAmount();
-            isPartial = false;
-        }
-
-        // Trigger Payment Gateway refund (Razorpay) if live gateway payment ID exists
-        if (payment.getGatewayPaymentId() != null && !payment.getGatewayPaymentId().isBlank()
-                && payment.getGateway() == PaymentGateway.RAZORPAY) {
-            try {
-                PaymentGatewayClient gatewayClient = paymentGatewayFactory.getClient(payment.getGateway());
-                gatewayClient.refundPayment(payment.getGatewayPaymentId(), refundableAmount);
-                log.info("Gateway refund executed successfully for paymentId={}, amount={}", paymentId, refundableAmount);
-            } catch (Exception e) {
-                log.warn("Gateway refund warning: {}. Proceeding with internal ledger update.", e.getMessage());
-            }
-        }
-
-        if (isPartial) {
-            payment.setStatus(PaymentStatus.PARTIALLY_REFUNDED);
-            payment.setFailureReason("Partially refunded ₹" + refundableAmount + " (Non-refundable verification fee ₹149 retained). Reason: " + (reason != null ? reason : "Customer request"));
-            Payment saved = repository.save(payment);
-            billingTransactionService.markAsPartiallyRefunded(saved.getTransactionId());
-            log.info("Combo payment partially refunded: paymentId={}, returned={}, retained=149.00", paymentId, refundableAmount);
-            return mapToResponse(saved);
-        } else {
-            payment.setStatus(PaymentStatus.REFUNDED);
-            payment.setFailureReason("Refunded ₹" + refundableAmount + ". Reason: " + (reason != null ? reason : "Customer request"));
-            Payment saved = repository.save(payment);
-            billingTransactionService.markAsRefunded(saved.getTransactionId());
-            log.info("Payment fully refunded: paymentId={}, returned={}", paymentId, refundableAmount);
-            return mapToResponse(saved);
-        }
+        payment.setStatus(PaymentStatus.REFUNDED);
+        Payment saved = repository.save(payment);
+        return mapToResponse(saved);
     }
 
     @Override
-    @Transactional(readOnly = true)
     public PaymentResponse getById(UUID id) {
-
         return repository.findById(id)
                 .map(this::mapToResponse)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Payment not found: " + id
-                        )
-                );
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + id));
     }
 
     @Override
-    @Transactional(readOnly = true)
     public PaymentResponse getByGatewayOrderId(String gatewayOrderId) {
-
         return repository.findByGatewayOrderId(gatewayOrderId)
                 .map(this::mapToResponse)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Payment not found for gatewayOrderId: "
-                                        + gatewayOrderId
-                        )
-                );
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found with gatewayOrderId: " + gatewayOrderId));
     }
 
     @Override
-    @Transactional(readOnly = true)
     public PaymentResponse getByGatewayPaymentId(String gatewayPaymentId) {
-
         return repository.findByGatewayPaymentId(gatewayPaymentId)
                 .map(this::mapToResponse)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Payment not found for gatewayPaymentId: "
-                                        + gatewayPaymentId
-                        )
-                );
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found with gatewayPaymentId: " + gatewayPaymentId));
     }
 
     private PaymentResponse mapToResponse(Payment payment) {
-
         return PaymentResponse.builder()
                 .id(payment.getId())
-                .transactionId(payment.getTransactionId())
+                .transactionId(payment.getId()) // Fake transactionId if clients still expect it
                 .gateway(payment.getGateway())
                 .gatewayOrderId(payment.getGatewayOrderId())
                 .gatewayPaymentId(payment.getGatewayPaymentId())

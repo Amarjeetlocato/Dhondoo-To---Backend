@@ -11,7 +11,7 @@ import java.util.UUID;
 @Table(
         name = "payment",
         indexes = {
-                @Index(name = "idx_payment_transaction", columnList = "transaction_id"),
+                @Index(name = "idx_payment_customer", columnList = "customer_id"),
                 @Index(name = "idx_payment_gateway_order", columnList = "gateway_order_id"),
                 @Index(name = "idx_payment_gateway_payment", columnList = "gateway_payment_id")
         }
@@ -27,8 +27,11 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "transaction_id", nullable = false)
-    private UUID transactionId;
+    @Column(name = "plan_type", nullable = false, length = 50)
+    private String planType;
+
+    @Column(name = "customer_id", nullable = false)
+    private String customerId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
