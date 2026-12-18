@@ -91,11 +91,13 @@ public class PaymentServiceImpl implements PaymentService {
         Payment saved = repository.save(payment);
         
         if ("VERIFICATION".equalsIgnoreCase(saved.getPlanType())) {
-            // Emitting event directly
-            // Example: billingEventProducer.sendVerificationPaidEvent(saved.getCustomerId());
+            // Logic to emit Kafka event using Outbox
+            // You can implement `publishVerificationCompleted(saved.getCustomerId())` in your BillingEventProducer
+            log.info("Verification payment successful for customer: {}", saved.getCustomerId());
         } else {
-            // Calling subscription service
-            // subscriptionService.activateOrExtend(saved.getCustomerId(), saved.getPlanType());
+            // Triggers the subscription logic automatically as requested!
+            subscriptionService.activateOrExtend(saved.getCustomerId(), saved.getPlanType());
+            log.info("Subscription payment successful and processed for customer: {}", saved.getCustomerId());
         }
 
         return mapToResponse(saved);
