@@ -119,6 +119,21 @@ public class BusinessVerificationServiceImpl
         BusinessVerification verification = getVerificationEntity(businessId);
         VerificationStatus previousStatus = verification.getVerificationStatus();
 
+        // 🛡️ PREVENT DOWNGRADE: If business is already VERIFICATION_APPROVED, retain VERIFICATION_APPROVED!
+        if (previousStatus == VerificationStatus.VERIFICATION_APPROVED) {
+            log.info("Business {} is already VERIFICATION_APPROVED. Retaining VERIFICATION_APPROVED status after payment completion.", businessId);
+            saveHistory(
+                    verification,
+                    VerificationAction.PAYMENT_COMPLETED,
+                    "SYSTEM",
+                    previousStatus,
+                    VerificationStatus.VERIFICATION_APPROVED,
+                    "Payment completed for already verified business",
+                    null
+            );
+            return mapToResponse(verification);
+        }
+
         verification.setVerificationStatus(VerificationStatus.PAYMENT_COMPLETED);
         BusinessVerification saved = verificationRepository.save(verification);
 
