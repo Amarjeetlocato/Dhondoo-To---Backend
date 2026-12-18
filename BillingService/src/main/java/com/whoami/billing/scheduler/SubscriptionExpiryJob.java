@@ -40,8 +40,9 @@ public class SubscriptionExpiryJob {
                 sub.setStatus(SubscriptionStatus.EXPIRED);
                 subscriptionRepository.save(sub);
 
-                // Emitting the event so that the shop service knows to hide the shop
-                // Example: billingEventProducer.sendSubscriptionExpiredEvent(sub.getCustomerId());
+                // Emitting the event so that shop-service disables the subscription capability
+                billingEventProducer.publishCapabilityDisabled(sub.getCustomerId(), "SUBSCRIPTION", sub.getId().toString());
+                
                 log.info("Expired subscription {} for customer {}", sub.getId(), sub.getCustomerId());
                 expiredCount++;
             }

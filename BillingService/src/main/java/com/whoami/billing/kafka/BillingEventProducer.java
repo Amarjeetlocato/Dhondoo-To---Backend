@@ -9,6 +9,7 @@ import com.locato.constants.events.billing.PaymentCompletedEvent;
 import com.locato.constants.events.billing.PaymentFailedEvent;
 import com.locato.constants.events.billing.RefundCompletedEvent;
 import com.locato.constants.events.businessoperation.BusinessOperationEventType;
+import com.locato.constants.events.businessoperation.CapabilityDisabledEvent;
 import com.locato.constants.events.businessoperation.CapabilityEnabledEvent;
 import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
 import com.locato.constants.topics.KafkaTopics;
@@ -110,6 +111,31 @@ public class BillingEventProducer {
                 "Business",
                 businessId,
                 "CAPABILITY_ENABLED",
+                KafkaTopics.BUSINESS_OPERATION_EVENTS,
+                event
+        );
+    }
+
+    public void publishCapabilityDisabled(String businessId, String capabilityType, String subscriptionId) {
+        CapabilityDisabledEvent event = CapabilityDisabledEvent.builder()
+                .eventId(UUID.randomUUID())
+                .eventType(BusinessOperationEventType.CAPABILITY_DISABLED)
+                .eventVersion(1)
+                .source("BillingService")
+                .occurredAt(LocalDateTime.now())
+                .correlationId(subscriptionId)
+                .businessId(businessId)
+                .capabilityId(subscriptionId)
+                .capabilityType(capabilityType)
+                .performedBy("SYSTEM")
+                .performedByRole("SYSTEM")
+                .reason("Subscription expired")
+                .build();
+
+        saveOutboxEvent(
+                "Business",
+                businessId,
+                "CAPABILITY_DISABLED",
                 KafkaTopics.BUSINESS_OPERATION_EVENTS,
                 event
         );
