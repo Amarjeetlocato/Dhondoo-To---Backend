@@ -38,20 +38,24 @@ public class BusinessController {
     private final BusinessAccessStateRepository accessStateRepository;
 
     /**
-     * 1. GET ALL BUSINESSES
+     * 1. GET ALL BUSINESSES (Returns DTO with isVerified, isSubscriptionActive, isPaymentCompleted)
      */
     @GetMapping
-    public ResponseEntity<List<Business>> getAllBusinesses() {
-        return ResponseEntity.ok(businessService.getAllBusinesses());
+    public ResponseEntity<List<BusinessResponseDTO>> getAllBusinesses() {
+        List<BusinessResponseDTO> dtos = businessService.getAllBusinesses()
+                .stream()
+                .map(businessService::toResponseDTO)
+                .toList();
+        return ResponseEntity.ok(dtos);
     }
 
     /**
-     * 2. GET BUSINESS BY ID
+     * 2. GET BUSINESS BY ID (Returns DTO with isVerified, isSubscriptionActive, isPaymentCompleted)
      */
     @GetMapping("/{businessId}")
-    public ResponseEntity<Business> getBusinessById(@PathVariable String businessId) {
-        Optional<Business> business = businessService.getBusinessById(businessId);
-        return business
+    public ResponseEntity<BusinessResponseDTO> getBusinessById(@PathVariable String businessId) {
+        return businessService.getBusinessById(businessId)
+                .map(businessService::toResponseDTO)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -107,34 +111,42 @@ public class BusinessController {
      * 5. GET SEARCH BY NAME
      */
     @GetMapping("/search/name/{businessName}")
-    public ResponseEntity<Business> getBusinessByName(@PathVariable String businessName) {
-        Optional<Business> business = businessService.getBusinessByName(businessName);
-        return business
+    public ResponseEntity<BusinessResponseDTO> getBusinessByName(@PathVariable String businessName) {
+        return businessService.getBusinessByName(businessName)
+                .map(businessService::toResponseDTO)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     /**
-     * 6. GET BUSINESSES BY USER ID
+     * 6. GET BUSINESSES BY USER ID (Returns DTO with isVerified, isSubscriptionActive, isPaymentCompleted)
      */
     @GetMapping("/user/{userId}")
-    public ResponseEntity<List<Business>> getBusinessesByUserId(@PathVariable String userId) {
-        return ResponseEntity.ok(businessService.getBusinessesByUserId(userId));
+    public ResponseEntity<List<BusinessResponseDTO>> getBusinessesByUserId(@PathVariable String userId) {
+        List<BusinessResponseDTO> dtos = businessService.getBusinessesByUserId(userId)
+                .stream()
+                .map(businessService::toResponseDTO)
+                .toList();
+        return ResponseEntity.ok(dtos);
     }
 
     /**
      * 7. GET SEARCH BY QUERY
      */
     @GetMapping("/search/query")
-    public ResponseEntity<List<Business>> searchBusinesses(@RequestParam String query) {
-        return ResponseEntity.ok(businessService.searchBusinesses(query));
+    public ResponseEntity<List<BusinessResponseDTO>> searchBusinesses(@RequestParam String query) {
+        List<BusinessResponseDTO> dtos = businessService.searchBusinesses(query)
+                .stream()
+                .map(businessService::toResponseDTO)
+                .toList();
+        return ResponseEntity.ok(dtos);
     }
 
     /**
-     * 8. CREATE BUSINESS (Uses strictly validated CreateBusinessRequestDTO)
+     * 8. CREATE BUSINESS (Returns DTO with isVerified, isSubscriptionActive, isPaymentCompleted)
      */
     @PostMapping
-    public ResponseEntity<Business> createBusiness(@Valid @RequestBody CreateBusinessRequestDTO request) {
+    public ResponseEntity<BusinessResponseDTO> createBusiness(@Valid @RequestBody CreateBusinessRequestDTO request) {
         Business business = new Business();
         business.setUserId(request.getUserId());
         business.setBusinessName(request.getBusinessName());
@@ -160,14 +172,14 @@ public class BusinessController {
         business.setBannerUrl(request.getBannerUrl());
 
         Business createdBusiness = businessService.createBusiness(business);
-        return ResponseEntity.ok(createdBusiness);
+        return ResponseEntity.ok(businessService.toResponseDTO(createdBusiness));
     }
 
     /**
-     * 9. UPDATE BUSINESS (Uses strictly validated UpdateBusinessRequestDTO - without location/address)
+     * 9. UPDATE BUSINESS (Returns DTO with isVerified, isSubscriptionActive, isPaymentCompleted)
      */
     @RequestMapping(value = "/{businessId}", method = {RequestMethod.PATCH, RequestMethod.PUT})
-    public ResponseEntity<Business> updateBusiness(
+    public ResponseEntity<BusinessResponseDTO> updateBusiness(
             @PathVariable String businessId,
             @Valid @RequestBody UpdateBusinessRequestDTO request) {
 
@@ -202,7 +214,7 @@ public class BusinessController {
 
         Business updatedBusiness = businessService.updateBusiness(businessId, businessDetails);
         if (updatedBusiness != null) {
-            return ResponseEntity.ok(updatedBusiness);
+            return ResponseEntity.ok(businessService.toResponseDTO(updatedBusiness));
         }
         return ResponseEntity.notFound().build();
     }
@@ -243,6 +255,4 @@ public class BusinessController {
                         "Business details change request submitted successfully and is pending approval",
                         businessId));
     }
-
-
 }

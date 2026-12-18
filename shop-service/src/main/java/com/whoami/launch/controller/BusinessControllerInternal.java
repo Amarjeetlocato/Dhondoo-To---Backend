@@ -79,49 +79,66 @@ public class BusinessControllerInternal {
 
         boolean stateChanged = false;
 
-        // Dynamic sync 1: Check verification status from BusinessOperationService if not yet verified
+        // Dynamic sync 1: Check verification & payment status from BusinessOperationService (Try K8s Cluster IPs + Localhost)
         if (!state.isVerified() || !state.isPaymentCompleted()) {
-            try {
-                String verifUrl = "http://localhost:8090/api/business-operations/verifications/" + businessId;
-                ResponseEntity<java.util.Map> verifRes = restTemplate.getForEntity(verifUrl, java.util.Map.class);
-                if (verifRes.getStatusCode().is2xxSuccessful() && verifRes.getBody() != null) {
-                    String status = (String) verifRes.getBody().get("verificationStatus");
-                    if ("VERIFICATION_APPROVED".equalsIgnoreCase(status) || "APPROVED".equalsIgnoreCase(status)) {
-                        state.setVerified(true);
-                        state.setPaymentCompleted(true);
-                        stateChanged = true;
-                        log.info("Auto-synced verification status to true for businessId={}", businessId);
-                    } else if ("PAYMENT_COMPLETED".equalsIgnoreCase(status) || "VIDEO_SUBMITTED".equalsIgnoreCase(status) || "VIDEO_ADMIN_UNDER_REVIEW".equalsIgnoreCase(status) || "ADMIN_UNDER_REVIEW".equalsIgnoreCase(status)) {
-                        state.setPaymentCompleted(true);
-                        stateChanged = true;
-                        log.info("Auto-synced paymentCompleted status to true for businessId={}", businessId);
+            String[] verifUrls = {
+                "http://business-operation-service-dev-business-operation-service.platform-dev.svc.cluster.local:8090/api/business-operations/verifications/" + businessId,
+                "http://business-operation-service-business-operation-service.platform.svc.cluster.local:8090/api/business-operations/verifications/" + businessId,
+                "http://localhost:8090/api/business-operations/verifications/" + businessId
+            };
+
+            for (String verifUrl : verifUrls) {
+                try {
+                    ResponseEntity<java.util.Map> verifRes = restTemplate.getForEntity(verifUrl, java.util.Map.class);
+                    if (verifRes.getStatusCode().is2xxSuccessful() && verifRes.getBody() != null) {
+                        String status = (String) verifRes.getBody().get("verificationStatus");
+                        if ("VERIFICATION_APPROVED".equalsIgnoreCase(status) || "APPROVED".equalsIgnoreCase(status)) {
+                            state.setVerified(true);
+                            state.setPaymentCompleted(true);
+                            stateChanged = true;
+                            log.info("✅ Auto-synced verification status to true via {} for businessId={}", verifUrl, businessId);
+                            break;
+                        } else if ("PAYMENT_COMPLETED".equalsIgnoreCase(status) || "VIDEO_SUBMITTED".equalsIgnoreCase(status) || "VIDEO_ADMIN_UNDER_REVIEW".equalsIgnoreCase(status) || "ADMIN_UNDER_REVIEW".equalsIgnoreCase(status)) {
+                            state.setPaymentCompleted(true);
+                            stateChanged = true;
+                            log.info("✅ Auto-synced paymentCompleted status to true via {} for businessId={}", verifUrl, businessId);
+                            break;
+                        }
                     }
+                } catch (Exception e) {
+                    log.debug("Verification check attempt failed for {}: {}", verifUrl, e.getMessage());
                 }
-            } catch (Exception e) {
-                log.debug("Verification service check skipped for {}: {}", businessId, e.getMessage());
             }
         }
 
-        // Dynamic sync 2: Check subscription status from BillingService if not yet active
+        // Dynamic sync 2: Check subscription status from BillingService (Try K8s Cluster IPs + Localhost)
         if (!state.isSubscriptionActive()) {
-            try {
-                String billingUrl = "http://localhost:8089/api/billing/subscriptions/customer/" + businessId;
-                ResponseEntity<java.util.List> billingRes = restTemplate.getForEntity(billingUrl, java.util.List.class);
-                if (billingRes.getStatusCode().is2xxSuccessful() && billingRes.getBody() != null) {
-                    for (Object obj : billingRes.getBody()) {
-                        if (obj instanceof java.util.Map map) {
-                            String status = (String) map.get("status");
-                            if ("ACTIVE".equalsIgnoreCase(status)) {
-                                state.setSubscriptionActive(true);
-                                stateChanged = true;
-                                log.info("Auto-synced subscription status to active for businessId={}", businessId);
-                                break;
+            String[] billingUrls = {
+                "http://billing-service-dev-billing-service.platform-dev.svc.cluster.local:8089/api/billing/subscriptions/customer/" + businessId,
+                "http://billing-service-billing-service.platform.svc.cluster.local:8089/api/billing/subscriptions/customer/" + businessId,
+                "http://localhost:8089/api/billing/subscriptions/customer/" + businessId
+            };
+
+            for (String billingUrl : billingUrls) {
+                try {
+                    ResponseEntity<java.util.List> billingRes = restTemplate.getForEntity(billingUrl, java.util.List.class);
+                    if (billingRes.getStatusCode().is2xxSuccessful() && billingRes.getBody() != null) {
+                        for (Object obj : billingRes.getBody()) {
+                            if (obj instanceof java.util.Map map) {
+                                String status = (String) map.get("status");
+                                if ("ACTIVE".equalsIgnoreCase(status)) {
+                                    state.setSubscriptionActive(true);
+                                    stateChanged = true;
+                                    log.info("✅ Auto-synced subscription status to active via {} for businessId={}", billingUrl, businessId);
+                                    break;
+                                }
                             }
                         }
+                        if (state.isSubscriptionActive()) break;
                     }
+                } catch (Exception e) {
+                    log.debug("Billing check attempt failed for {}: {}", billingUrl, e.getMessage());
                 }
-            } catch (Exception e) {
-                log.debug("Billing service check skipped for {}: {}", businessId, e.getMessage());
             }
         }
 
