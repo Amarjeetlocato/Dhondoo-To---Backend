@@ -95,26 +95,25 @@ public class BillingTransactionServiceImpl
             BigDecimal clientAmount) {
 
         String p = purpose != null ? purpose.toUpperCase().trim() : "";
-        String r = referenceType != null ? referenceType.toUpperCase().trim() : "";
 
         // 1. Daily Pass Offer = ₹10.00
-        if (p.contains("DAILY_PASS") || p.contains("DAILY_10") || p.contains("PASS_10")) {
+        if (p.contains("DAILY") || p.contains("PASS") || p.contains("10")) {
             return new BigDecimal("10.00");
         }
 
         // 2. Special Combo Bundle Offer: Verification + 1-Month Subscription = ₹399.00
-        if (p.contains("COMBO") || r.contains("COMBO")) {
+        if (p.contains("COMBO") || p.contains("399")) {
             return COMBO_BUNDLE_FEE;
         }
 
-        // 3. Standalone Verification Fee = ₹149.00
-        if (p.contains("VERIFICATION") || r.contains("VERIFICATION")) {
-            return VERIFICATION_FEE;
+        // 3. Monthly Subscription Fee = ₹299.00
+        if (p.contains("MONTHLY") || p.contains("SUBSCRIPTION_299") || (p.contains("SUBSCRIPTION") && !p.contains("VERIFICATION"))) {
+            return SUBSCRIPTION_FEE;
         }
 
-        // 4. Monthly Subscription Fee = ₹299.00
-        if (p.contains("SUBSCRIPTION") || r.contains("SUBSCRIPTION") || p.contains("MONTHLY")) {
-            return SUBSCRIPTION_FEE;
+        // 4. Standalone Verification Fee = ₹149.00
+        if (p.contains("VERIFICATION_FEE") || p.contains("VERIFY") || p.contains("149")) {
+            return VERIFICATION_FEE;
         }
 
         // 5. Default: clientAmount if positive
@@ -122,7 +121,7 @@ public class BillingTransactionServiceImpl
             return clientAmount;
         }
 
-        return SUBSCRIPTION_FEE;
+        return clientAmount != null && clientAmount.signum() > 0 ? clientAmount : VERIFICATION_FEE;
     }
 
     private BillingTransactionResponse createNewTransaction(
