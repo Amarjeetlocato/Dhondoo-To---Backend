@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.whoami.billing.domain.entity.PaymentGateway;
 import com.whoami.billing.domain.entity.Subscription;
 import com.whoami.billing.domain.entity.SubscriptionStatus;
 import com.whoami.billing.dto.response.SubscriptionResponse;
@@ -28,10 +29,16 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     public SubscriptionResponse activateOrExtend(String customerId, String planType) {
+        return activateOrExtend(customerId, planType, PaymentGateway.RAZORPAY);
+    }
+
+    @Override
+    public SubscriptionResponse activateOrExtend(String customerId, String planType, PaymentGateway gateway) {
         if (!"DAILY".equalsIgnoreCase(planType) && !"MONTHLY".equalsIgnoreCase(planType) && !"COMBO".equalsIgnoreCase(planType)) {
             throw new IllegalArgumentException("Unknown subscription plan type: " + planType);
         }
 
+        PaymentGateway resolvedGateway = gateway != null ? gateway : PaymentGateway.RAZORPAY;
         Optional<Subscription> existingSub = repository.findByCustomerIdAndStatus(customerId, SubscriptionStatus.ACTIVE).stream().findFirst();
 
         Subscription subscription;
@@ -40,6 +47,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
         if (existingSub.isPresent()) {
             subscription = existingSub.get();
+            if (subscription.getGateway() == null) {
+                subscription.setGateway(resolvedGateway);
+            }
             if (subscription.getEndDate() != null && subscription.getEndDate().isAfter(now)) {
                 newEndTime = calculateEndTime(subscription.getEndDate(), planType);
             } else {
@@ -49,6 +59,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             subscription = Subscription.builder()
                     .customerId(customerId)
                     .planId(UUID.randomUUID()) // fake plan ID since we deleted BillingPlan linking
+                    .gateway(resolvedGateway)
                     .status(SubscriptionStatus.ACTIVE)
                     .startDate(now)
                     .build();
@@ -59,7 +70,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         subscription.setNextBillingDate(newEndTime);
 
         Subscription saved = repository.save(subscription);
-        log.info("Subscription activated/extended for customer: {}, new end time: {}", customerId, newEndTime);
+        log.info("Subscription activated/extended for customer: {}, gateway: {}, new end time: {}", customerId, resolvedGateway, newEndTime);
 
         return mapToResponse(saved);
     }
@@ -116,6 +127,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .id(subscription.getId())
                 .customerId(subscription.getCustomerId())
                 .planId(subscription.getPlanId())
+                .gateway(subscription.getGateway())
+                .gatewaySubscriptionId(subscription.getGatewaySubscriptionId())
                 .status(subscription.getStatus())
                 .startDate(subscription.getStartDate())
                 .endDate(subscription.getEndDate())

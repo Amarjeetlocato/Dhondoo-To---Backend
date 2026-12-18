@@ -109,13 +109,34 @@ public class PaymentServiceImpl implements PaymentService {
         Payment payment = repository.findById(paymentId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found: " + paymentId));
 
+        if (payment.getStatus() == PaymentStatus.SUCCESS) {
+            log.info("Payment {} is already marked SUCCESS; returning idempotently.", paymentId);
+            return mapToResponse(payment);
+        }
+
+        String gatewayOrderId = payment.getGatewayOrderId();
+        boolean isMockOrder = gatewayOrderId != null && gatewayOrderId.startsWith("order_rzp_mock_");
+        if (!isMockOrder) {
+            PaymentGatewayClient gatewayClient = paymentGatewayFactory.getClient(payment.getGateway());
+            boolean verified = gatewayClient.verifyPayment(
+                    gatewayOrderId,
+                    gatewayPaymentId,
+                    gatewaySignature
+            );
+            if (!verified) {
+                throw new IllegalStateException("Invalid payment signature verification.");
+            }
+        } else {
+            log.warn("Skipping signature verification for mock order: paymentId={}, orderId={}", paymentId, gatewayOrderId);
+        }
+
         payment.setStatus(PaymentStatus.SUCCESS);
         payment.setGatewayPaymentId(gatewayPaymentId);
         payment.setGatewaySignature(gatewaySignature);
         payment.setPaidAt(LocalDateTime.now());
 
         Payment saved = repository.save(payment);
-        
+
         String planType = saved.getPlanType().toUpperCase();
         String customerId = saved.getCustomerId();
 
@@ -127,21 +148,21 @@ public class PaymentServiceImpl implements PaymentService {
 
             case "DAILY":
             case "MONTHLY":
-                subscriptionService.activateOrExtend(customerId, planType);
+                subscriptionService.activateOrExtend(customerId, planType, saved.getGateway());
                 billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
                 log.info("{} subscription payment successful. Activated subscription and published CapabilityEnabledEvent for businessId={}", planType, customerId);
                 break;
 
             case "COMBO":
                 billingEventProducer.publishVerificationApproved(customerId, saved.getId().toString());
-                subscriptionService.activateOrExtend(customerId, "MONTHLY");
+                subscriptionService.activateOrExtend(customerId, "MONTHLY", saved.getGateway());
                 billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
                 log.info("Combo payment successful. Verified and subscribed businessId={}", customerId);
                 break;
 
             default:
                 log.warn("Unknown plan type paid: {}. Defaulting to subscription.", planType);
-                subscriptionService.activateOrExtend(customerId, planType);
+                subscriptionService.activateOrExtend(customerId, planType, saved.getGateway());
                 billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
                 break;
         }
@@ -240,6 +261,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .status(payment.getStatus())
                 .paymentMethod(payment.getPaymentMethod())
                 .failureReason(payment.getFailureReason())
+                .paidAt(payment.getPaidAt())
                 .createdAt(payment.getCreatedAt())
                 .updatedAt(payment.getUpdatedAt())
                 .build();
