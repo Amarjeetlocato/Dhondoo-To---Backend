@@ -116,14 +116,34 @@ public class PaymentServiceImpl implements PaymentService {
 
         Payment saved = repository.save(payment);
         
-        if ("VERIFICATION".equalsIgnoreCase(saved.getPlanType())) {
-            // Logic to emit Kafka event using Outbox
-            // You can implement `publishVerificationCompleted(saved.getCustomerId())` in your BillingEventProducer
-            log.info("Verification payment successful for customer: {}", saved.getCustomerId());
-        } else {
-            // Triggers the subscription logic automatically as requested!
-            subscriptionService.activateOrExtend(saved.getCustomerId(), saved.getPlanType());
-            log.info("Subscription payment successful and processed for customer: {}", saved.getCustomerId());
+        String planType = saved.getPlanType().toUpperCase();
+        String customerId = saved.getCustomerId();
+
+        switch (planType) {
+            case "VERIFICATION":
+                billingEventProducer.publishVerificationApproved(customerId, saved.getId().toString());
+                log.info("Verification payment successful. Published VerificationApprovedEvent for businessId={}", customerId);
+                break;
+
+            case "DAILY":
+            case "MONTHLY":
+                subscriptionService.activateOrExtend(customerId, planType);
+                billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
+                log.info("{} subscription payment successful. Activated subscription and published CapabilityEnabledEvent for businessId={}", planType, customerId);
+                break;
+
+            case "COMBO":
+                billingEventProducer.publishVerificationApproved(customerId, saved.getId().toString());
+                subscriptionService.activateOrExtend(customerId, "MONTHLY");
+                billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
+                log.info("Combo payment successful. Verified and subscribed businessId={}", customerId);
+                break;
+
+            default:
+                log.warn("Unknown plan type paid: {}. Defaulting to subscription.", planType);
+                subscriptionService.activateOrExtend(customerId, planType);
+                billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
+                break;
         }
 
         return mapToResponse(saved);

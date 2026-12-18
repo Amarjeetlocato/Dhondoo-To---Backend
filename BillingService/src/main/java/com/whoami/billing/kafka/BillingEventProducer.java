@@ -8,11 +8,16 @@ import com.locato.constants.events.billing.BillingCreatedEvent;
 import com.locato.constants.events.billing.PaymentCompletedEvent;
 import com.locato.constants.events.billing.PaymentFailedEvent;
 import com.locato.constants.events.billing.RefundCompletedEvent;
+import com.locato.constants.events.businessoperation.BusinessOperationEventType;
+import com.locato.constants.events.businessoperation.CapabilityEnabledEvent;
+import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
 import com.locato.constants.topics.KafkaTopics;
 import com.whoami.billing.domain.entity.OutboxEvent;
 import com.whoami.billing.service.OutboxService;
 
 import lombok.RequiredArgsConstructor;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -57,6 +62,55 @@ public class BillingEventProducer {
                 event.getTransactionId(),
                 "REFUND_COMPLETED",
                 KafkaTopics.BILLING_EVENTS,
+                event
+        );
+    }
+
+    public void publishVerificationApproved(String businessId, String paymentId) {
+        VerificationApprovedEvent event = VerificationApprovedEvent.builder()
+                .eventId(UUID.randomUUID())
+                .eventType(BusinessOperationEventType.VERIFICATION_APPROVED)
+                .eventVersion(1)
+                .source("BillingService")
+                .occurredAt(LocalDateTime.now())
+                .correlationId(paymentId)
+                .businessId(businessId)
+                .verificationId(paymentId)
+                .performedBy("SYSTEM")
+                .performedByRole("SYSTEM")
+                .description("Verification approved via BillingService payment")
+                .build();
+
+        saveOutboxEvent(
+                "Business",
+                businessId,
+                "VERIFICATION_APPROVED",
+                KafkaTopics.BUSINESS_OPERATION_EVENTS,
+                event
+        );
+    }
+
+    public void publishCapabilityEnabled(String businessId, String capabilityType, String paymentId) {
+        CapabilityEnabledEvent event = CapabilityEnabledEvent.builder()
+                .eventId(UUID.randomUUID())
+                .eventType(BusinessOperationEventType.CAPABILITY_ENABLED)
+                .eventVersion(1)
+                .source("BillingService")
+                .occurredAt(LocalDateTime.now())
+                .correlationId(paymentId)
+                .businessId(businessId)
+                .capabilityId(paymentId)
+                .capabilityType(capabilityType)
+                .performedBy("SYSTEM")
+                .performedByRole("SYSTEM")
+                .description(capabilityType + " enabled via BillingService payment")
+                .build();
+
+        saveOutboxEvent(
+                "Business",
+                businessId,
+                "CAPABILITY_ENABLED",
+                KafkaTopics.BUSINESS_OPERATION_EVENTS,
                 event
         );
     }
