@@ -39,6 +39,32 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentResponse create(CreatePaymentRequest request) {
 
+        // Idempotency / Double-Pay Check
+        // Check if there is already a PENDING or SUCCESS payment for this exact customer & planType.
+        // We do this BEFORE hitting Razorpay to prevent creating duplicate orders.
+        java.util.List<Payment> activePayments = repository.findByCustomerIdAndPlanTypeAndStatusIn(
+                request.getCustomerId(),
+                request.getPlanType(),
+                java.util.List.of(PaymentStatus.CREATED, PaymentStatus.SUCCESS)
+        );
+
+        if (!activePayments.isEmpty()) {
+            Payment existing = activePayments.get(0);
+            if (existing.getStatus() == PaymentStatus.SUCCESS) {
+                // If they already paid, don't let them pay again (especially useful for VERIFICATION)
+                if ("VERIFICATION".equalsIgnoreCase(request.getPlanType())) {
+                     throw new IllegalStateException("Customer is already verified.");
+                }
+                // For subscriptions, if they just paid, we might want to let them pay *again* to extend, 
+                // but usually, a frontend should just block it. If they have a PENDING order, return it.
+            }
+            
+            if (existing.getStatus() == PaymentStatus.CREATED) {
+                log.info("Returning existing pending payment order for customer {} and plan {}", request.getCustomerId(), request.getPlanType());
+                return mapToResponse(existing);
+            }
+        }
+
         BigDecimal finalAmount = billingPlanService.getAmountByPlanType(request.getPlanType());
         
         PaymentGatewayClient gatewayClient = paymentGatewayFactory.getClient(request.getGateway());
