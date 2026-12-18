@@ -97,27 +97,32 @@ public class BillingTransactionServiceImpl
         String p = purpose != null ? purpose.toUpperCase().trim() : "";
         String r = referenceType != null ? referenceType.toUpperCase().trim() : "";
 
-        // 1. Special Combo Bundle Offer: Verification + 1-Month Subscription = ₹399.00
+        // 1. Daily Pass Offer = ₹10.00
+        if (p.contains("DAILY_PASS") || p.contains("DAILY_10") || p.contains("PASS_10")) {
+            return new BigDecimal("10.00");
+        }
+
+        // 2. Special Combo Bundle Offer: Verification + 1-Month Subscription = ₹399.00
         if (p.contains("COMBO") || r.contains("COMBO")) {
             return COMBO_BUNDLE_FEE;
         }
 
-        // 2. Standalone Verification Fee = ₹149.00
+        // 3. Standalone Verification Fee = ₹149.00
         if (p.contains("VERIFICATION") || r.contains("VERIFICATION")) {
             return VERIFICATION_FEE;
         }
 
-        // 3. Standalone Subscription Fee = ₹299.00
-        if (p.contains("SUBSCRIPTION") || r.contains("SUBSCRIPTION")) {
+        // 4. Monthly Subscription Fee = ₹299.00
+        if (p.contains("SUBSCRIPTION") || r.contains("SUBSCRIPTION") || p.contains("MONTHLY")) {
             return SUBSCRIPTION_FEE;
         }
 
-        // 4. Default: ensure positive amount
-        if (clientAmount == null || clientAmount.signum() <= 0) {
-            throw new IllegalArgumentException("Billing transaction amount must be greater than zero");
+        // 5. Default: clientAmount if positive
+        if (clientAmount != null && clientAmount.signum() > 0) {
+            return clientAmount;
         }
 
-        return clientAmount;
+        return SUBSCRIPTION_FEE;
     }
 
     private BillingTransactionResponse createNewTransaction(
