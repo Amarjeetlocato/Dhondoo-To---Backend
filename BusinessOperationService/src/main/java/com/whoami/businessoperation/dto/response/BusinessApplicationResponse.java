@@ -19,8 +19,6 @@ public class BusinessApplicationResponse {
 
     private String businessId;
 
-    private String ownerUserId;
-
     private BusinessType businessType;
 
     private String businessName;

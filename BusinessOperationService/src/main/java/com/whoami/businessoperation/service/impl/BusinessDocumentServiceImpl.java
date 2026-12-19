@@ -6,14 +6,18 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.whoami.businessoperation.domain.entity.BusinessApplication;
 import com.whoami.businessoperation.domain.entity.BusinessDocument;
+import com.whoami.businessoperation.domain.entity.BusinessVerification;
 import com.whoami.businessoperation.domain.enums.AuditAction;
+import com.whoami.businessoperation.domain.enums.BusinessApplicationStatus;
+import com.whoami.businessoperation.domain.enums.BusinessOperationalStatus;
 import com.whoami.businessoperation.domain.enums.DocumentStatus;
 import com.whoami.businessoperation.domain.enums.VerificationStatus;
 import com.whoami.businessoperation.dto.request.UploadBusinessDocumentRequest;
-import com.whoami.businessoperation.dto.response.BusinessApplicationResponse;
 import com.whoami.businessoperation.dto.response.BusinessDocumentResponse;
 import com.whoami.businessoperation.kafka.BusinessEventProducer;
+import com.whoami.businessoperation.repository.BusinessApplicationRepository;
 import com.whoami.businessoperation.repository.BusinessDocumentRepository;
 import com.whoami.businessoperation.repository.BusinessVerificationRepository;
 import com.whoami.businessoperation.service.BusinessAuditService;
@@ -29,15 +33,21 @@ public class BusinessDocumentServiceImpl
 
     private final BusinessDocumentRepository businessDocumentRepository;
     private final BusinessVerificationRepository businessVerificationRepository;
+    private final BusinessApplicationRepository businessApplicationRepository;
     private final BusinessAuditService businessAuditService;
     private final BusinessEventProducer businessEventProducer;
-
-	/*
-	 * private final BusinessApplicationService businessApplicationService;
-	 */
     @Override
     public BusinessDocumentResponse uploadDocument(
             UploadBusinessDocumentRequest request) {
+
+        if (request.getVerificationId() == null || request.getVerificationId().isBlank()) {
+            throw new IllegalArgumentException("Verification ID is required");
+        }
+
+        BusinessVerification verification = businessVerificationRepository.findByVerificationId(request.getVerificationId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Business verification not found for verificationId: " + request.getVerificationId()
+                ));
 
         BusinessDocument document =
                 new BusinessDocument();
@@ -47,7 +57,11 @@ public class BusinessDocumentServiceImpl
         );
 
         document.setApplicationId(
-                request.getApplicationId()
+                verification.getApplicationId()
+        );
+
+        document.setVerificationId(
+                request.getVerificationId()
         );
 
         document.setDocumentType(
@@ -111,7 +125,6 @@ public class BusinessDocumentServiceImpl
         return mapToResponse(saved);
     }
 
-    @Override
     @Transactional(readOnly = true)
     public BusinessDocumentResponse getDocument(
             String documentId) {
@@ -166,6 +179,14 @@ public class BusinessDocumentServiceImpl
             businessVerificationRepository.findByBusinessId(saved.getBusinessId()).ifPresent(v -> {
                 v.setVerificationStatus(VerificationStatus.DOCUMENT_APPROVED);
                 businessVerificationRepository.save(v);
+            });
+
+            // Auto-approve Application when Document is Approved
+            businessApplicationRepository.findByBusinessId(saved.getBusinessId()).ifPresent(app -> {
+                app.setApplicationStatus(BusinessApplicationStatus.APPROVED);
+                app.setOperationalStatus(BusinessOperationalStatus.ACTIVE);
+                app.setApprovedAt(LocalDateTime.now());
+                businessApplicationRepository.save(app);
             });
 
             businessAuditService.log(
@@ -340,6 +361,10 @@ public class BusinessDocumentServiceImpl
 
         response.setApplicationId(
                 document.getApplicationId()
+        );
+
+        response.setVerificationId(
+                document.getVerificationId()
         );
 
         response.setDocumentType(

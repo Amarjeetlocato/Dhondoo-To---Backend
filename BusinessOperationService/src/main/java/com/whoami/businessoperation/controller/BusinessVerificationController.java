@@ -56,25 +56,6 @@ public class BusinessVerificationController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
     }
-
-    @PostMapping("/submit")
-    public ResponseEntity<BusinessVerificationResponse> submitVerification(
-            @Valid @RequestBody SubmitVerificationRequest request) {
-
-        return ResponseEntity.ok(
-                businessVerificationService.submitVerification(request)
-        );
-    }
-
-    @PutMapping("/{businessId}/payment-completed")
-    public ResponseEntity<BusinessVerificationResponse> markPaymentCompleted(
-            @PathVariable String businessId) {
-
-        return ResponseEntity.ok(
-                businessVerificationService.markPaymentCompleted(businessId)
-        );
-    }
-
     @PutMapping("/{businessId}/status")
     public ResponseEntity<BusinessVerificationResponse> updateVerificationStatus(
             @PathVariable String businessId,
@@ -82,6 +63,14 @@ public class BusinessVerificationController {
 
         return ResponseEntity.ok(
                 businessVerificationService.updateVerificationStatus(businessId, status)
+        );
+    }
+    @PostMapping("/video")
+    public ResponseEntity<BusinessVerificationResponse> submitVideoVerification(
+            @Valid @RequestBody SubmitVerificationRequest request) {
+
+        return ResponseEntity.ok(
+                businessVerificationService.submitVerification(request)
         );
     }
 
@@ -93,7 +82,6 @@ public class BusinessVerificationController {
                 businessVerificationService.reviewVerification(request)
         );
     }
-
     @GetMapping("/{businessId}/history")
     public ResponseEntity<List<BusinessVerificationHistory>> getVerificationHistory(
             @PathVariable String businessId) {
@@ -102,7 +90,6 @@ public class BusinessVerificationController {
                 businessVerificationService.getVerificationHistory(businessId)
         );
     }
-
     @DeleteMapping("/{verificationId}")
     public ResponseEntity<Void> deleteVerification(
             @PathVariable String verificationId) {

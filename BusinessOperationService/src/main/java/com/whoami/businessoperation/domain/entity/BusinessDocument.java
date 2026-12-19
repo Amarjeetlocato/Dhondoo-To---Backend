@@ -26,6 +26,10 @@ import java.util.UUID;
                         columnList = "application_id"
                 ),
                 @Index(
+                        name = "idx_business_document_verification_id",
+                        columnList = "verification_id"
+                ),
+                @Index(
                         name = "idx_business_document_status",
                         columnList = "document_status"
                 )
@@ -64,6 +68,21 @@ public class BusinessDocument {
             length = 100
     )
     private String applicationId;
+
+    @Column(
+            name = "verification_id",
+            nullable = false,
+            length = 100
+    )
+    private String verificationId;
+
+    public String getVerificationId() {
+        return verificationId;
+    }
+
+    public void setVerificationId(String verificationId) {
+        this.verificationId = verificationId;
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(name = "document_type", nullable = false, length = 100)

@@ -9,7 +9,7 @@ import com.whoami.businessoperation.domain.entity.BusinessVerificationHistory;
 public interface BusinessVerificationHistoryRepository
         extends JpaRepository<BusinessVerificationHistory, Long> {
 
-    List<BusinessVerificationHistory> findByBusinessIdOrderByCreatedAtDesc(
+    List<BusinessVerificationHistory> findByBusinessIdOrderByCreatedAtAsc(
             String businessId
     );
 

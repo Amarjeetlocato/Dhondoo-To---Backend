@@ -133,6 +133,9 @@ public class BusinessOperationEventConsumer {
                 getOrCreate(businessId);
 
         state.setVerified(verified);
+        if (verified) {
+            state.setPaymentCompleted(true);
+        }
 
         accessStateRepository.save(state);
     }

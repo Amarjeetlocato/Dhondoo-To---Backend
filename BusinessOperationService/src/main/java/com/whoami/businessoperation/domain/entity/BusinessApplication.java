@@ -138,6 +138,22 @@ public class BusinessApplication {
 
     private LocalDateTime rejectedAt;
 
+    public void setApplicationStatus(BusinessApplicationStatus applicationStatus) {
+        this.applicationStatus = applicationStatus;
+    }
+
+    public void setOperationalStatus(BusinessOperationalStatus operationalStatus) {
+        this.operationalStatus = operationalStatus;
+    }
+
+    public void setApprovedAt(LocalDateTime approvedAt) {
+        this.approvedAt = approvedAt;
+    }
+
+    public void setRejectedAt(LocalDateTime rejectedAt) {
+        this.rejectedAt = rejectedAt;
+    }
+
     private LocalDateTime suspendedAt;
 
     @Column(nullable = false, updatable = false)

@@ -31,6 +31,38 @@ public class BusinessAccessState {
     private boolean subscriptionActive = false;
     @Column(nullable = false)
     private boolean paymentCompleted = false;
+
+    public boolean isVerified() {
+        return verified;
+    }
+
+    public void setVerified(boolean verified) {
+        this.verified = verified;
+    }
+
+    public boolean isSubscriptionActive() {
+        return subscriptionActive;
+    }
+
+    public void setSubscriptionActive(boolean subscriptionActive) {
+        this.subscriptionActive = subscriptionActive;
+    }
+
+    public boolean isPaymentCompleted() {
+        return paymentCompleted;
+    }
+
+    public void setPaymentCompleted(boolean paymentCompleted) {
+        this.paymentCompleted = paymentCompleted;
+    }
+
+    public String getBusinessId() {
+        return businessId;
+    }
+
+    public void setBusinessId(String businessId) {
+        this.businessId = businessId;
+    }
     @PrePersist
     protected void prePersist() {
         if (accessStateId == null) {

@@ -1,11 +1,6 @@
 package com.whoami.launch.service.impl;
 
-import java.util.List;
-import java.util.Map;
-
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
 import com.whoami.launch.entity.BusinessAccessState;
 import com.whoami.launch.enums.BusinessCapability;
@@ -27,7 +22,6 @@ public class BusinessAccessServiceImpl
     private static final long FREE_SERVICE_LIMIT = 2;
 
     private final BusinessAccessStateRepository accessStateRepository;
-    private final RestTemplate restTemplate = new RestTemplate();
 
     @Override
     public void validateCreationAccess(
@@ -62,73 +56,10 @@ public class BusinessAccessServiceImpl
                             state.setBusinessId(businessId);
                             state.setVerified(false);
                             state.setSubscriptionActive(false);
-                            return state;
+                            return accessStateRepository.save(state);
                         });
 
-        boolean stateChanged = false;
-
-        // 🔄 AUTO-SYNC 1: Check verification status from BusinessOperationService (Try K8s Cluster IPs + Localhost)
-        if (!accessState.isVerified()) {
-            String[] verifUrls = {
-                "http://business-operation-service-dev-business-operation-service.platform-dev.svc.cluster.local:8090/api/business-operations/verifications/" + businessId,
-                "http://business-operation-service-business-operation-service.platform.svc.cluster.local:8090/api/business-operations/verifications/" + businessId,
-                "http://localhost:8090/api/business-operations/verifications/" + businessId
-            };
-
-            for (String verifUrl : verifUrls) {
-                try {
-                    ResponseEntity<Map> verifRes = restTemplate.getForEntity(verifUrl, Map.class);
-                    if (verifRes.getStatusCode().is2xxSuccessful() && verifRes.getBody() != null) {
-                        String status = (String) verifRes.getBody().get("verificationStatus");
-                        if ("VERIFICATION_APPROVED".equalsIgnoreCase(status) || "APPROVED".equalsIgnoreCase(status)) {
-                            accessState.setVerified(true);
-                            stateChanged = true;
-                            log.info("✅ Auto-synced verification status to true via {} for businessId={}", verifUrl, businessId);
-                            break;
-                        }
-                    }
-                } catch (Exception e) {
-                    log.debug("Verification check attempt failed for {}: {}", verifUrl, e.getMessage());
-                }
-            }
-        }
-
-        // 🔄 AUTO-SYNC 2: Check subscription status from BillingService (Try K8s Cluster IPs + Localhost)
-        if (!accessState.isSubscriptionActive()) {
-            String[] billingUrls = {
-                "http://billing-service-dev-billing-service.platform-dev.svc.cluster.local:8089/api/billing/subscriptions/customer/" + businessId,
-                "http://billing-service-billing-service.platform.svc.cluster.local:8089/api/billing/subscriptions/customer/" + businessId,
-                "http://localhost:8089/api/billing/subscriptions/customer/" + businessId
-            };
-
-            for (String billingUrl : billingUrls) {
-                try {
-                    ResponseEntity<List> billingRes = restTemplate.getForEntity(billingUrl, List.class);
-                    if (billingRes.getStatusCode().is2xxSuccessful() && billingRes.getBody() != null) {
-                        for (Object obj : billingRes.getBody()) {
-                            if (obj instanceof Map map) {
-                                String status = (String) map.get("status");
-                                if ("ACTIVE".equalsIgnoreCase(status)) {
-                                    accessState.setSubscriptionActive(true);
-                                    stateChanged = true;
-                                    log.info("✅ Auto-synced subscription status to active via {} for businessId={}", billingUrl, businessId);
-                                    break;
-                                }
-                            }
-                        }
-                        if (accessState.isSubscriptionActive()) break;
-                    }
-                } catch (Exception e) {
-                    log.debug("Billing check attempt failed for {}: {}", billingUrl, e.getMessage());
-                }
-            }
-        }
-
-        if (stateChanged || accessState.getId() == null) {
-            accessState = accessStateRepository.save(accessState);
-        }
-
-        // If limit enforcement is disabled, allow creation after syncing state
+        // If limit enforcement is disabled, allow creation after fetching state
         if (!LIMIT_ENFORCEMENT_ENABLED) {
             return;
         }

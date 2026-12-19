@@ -9,9 +9,15 @@ import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
 import com.locato.constants.events.businessoperation.VerificationRejectedEvent;
 import com.locato.constants.events.businessoperation.VerificationReuploadRequiredEvent;
 import com.locato.constants.topics.KafkaTopics;
+import com.whoami.businessoperation.domain.entity.BusinessApplication;
+import com.whoami.businessoperation.domain.entity.BusinessVerification;
+import com.whoami.businessoperation.domain.enums.BusinessApplicationStatus;
+import com.whoami.businessoperation.domain.enums.BusinessOperationalStatus;
 import com.whoami.businessoperation.domain.enums.BusinessType;
+import com.whoami.businessoperation.domain.enums.VerificationStatus;
 import com.whoami.businessoperation.dto.request.CreateBusinessApplicationRequest;
 import com.whoami.businessoperation.repository.BusinessApplicationRepository;
+import com.whoami.businessoperation.repository.BusinessVerificationRepository;
 import com.whoami.businessoperation.service.BusinessApplicationService;
 
 import lombok.RequiredArgsConstructor;
@@ -29,6 +35,7 @@ public class BusinessEventConsumer {
 
     private final BusinessApplicationService businessApplicationService;
     private final BusinessApplicationRepository businessApplicationRepository;
+    private final BusinessVerificationRepository businessVerificationRepository;
 
     @KafkaListener(
             topics = KafkaTopics.BUSINESS_EVENTS,
@@ -168,15 +175,28 @@ public class BusinessEventConsumer {
                 if (BusinessOperationEventType.VERIFICATION_APPROVED
                         .equals(verificationApprovedEvent.getEventType())) {
 
-                    businessApplicationService.approveApplication(
-                            verificationApprovedEvent.getBusinessId(),
-                            verificationApprovedEvent.getPerformedBy()
-                    );
+                    java.time.LocalDateTime now = java.time.LocalDateTime.now();
+
+                    BusinessApplication app = businessApplicationRepository
+                            .findByBusinessId(verificationApprovedEvent.getBusinessId()).orElse(null);
+                    if (app != null) {
+                        app.setApplicationStatus(BusinessApplicationStatus.APPROVED);
+                        app.setOperationalStatus(BusinessOperationalStatus.ACTIVE);
+                        app.setApprovedAt(now);
+                        businessApplicationRepository.save(app);
+                    }
+
+                    BusinessVerification ver = businessVerificationRepository
+                            .findByBusinessId(verificationApprovedEvent.getBusinessId()).orElse(null);
+                    if (ver != null) {
+                        ver.setVerificationStatus(VerificationStatus.VERIFICATION_APPROVED);
+                        ver.setApprovedAt(now);
+                        businessVerificationRepository.save(ver);
+                    }
 
                     log.info(
-                            "Business application approved after verification: businessId={}, applicationId={}",
-                            verificationApprovedEvent.getBusinessId(),
-                            verificationApprovedEvent.getApplicationId()
+                            "Business application approved after verification event: businessId={}",
+                            verificationApprovedEvent.getBusinessId()
                     );
                 }
 
@@ -194,16 +214,27 @@ public class BusinessEventConsumer {
                 if (BusinessOperationEventType.VERIFICATION_REJECTED
                         .equals(verificationRejectedEvent.getEventType())) {
 
-                    businessApplicationService.rejectApplication(
-                            verificationRejectedEvent.getBusinessId(),
-                            verificationRejectedEvent.getReason(),
-                            verificationRejectedEvent.getPerformedBy()
-                    );
+                    java.time.LocalDateTime now = java.time.LocalDateTime.now();
+
+                    BusinessApplication app = businessApplicationRepository
+                            .findByBusinessId(verificationRejectedEvent.getBusinessId()).orElse(null);
+                    if (app != null) {
+                        app.setApplicationStatus(BusinessApplicationStatus.REJECTED);
+                        app.setRejectedAt(now);
+                        businessApplicationRepository.save(app);
+                    }
+
+                    BusinessVerification ver = businessVerificationRepository
+                            .findByBusinessId(verificationRejectedEvent.getBusinessId()).orElse(null);
+                    if (ver != null) {
+                        ver.setVerificationStatus(VerificationStatus.REJECTED);
+                        ver.setRejectedAt(now);
+                        businessVerificationRepository.save(ver);
+                    }
 
                     log.info(
-                            "Business application rejected after verification: businessId={}, applicationId={}",
-                            verificationRejectedEvent.getBusinessId(),
-                            verificationRejectedEvent.getApplicationId()
+                            "Business application rejected after verification event: businessId={}",
+                            verificationRejectedEvent.getBusinessId()
                     );
                 }
 
@@ -221,16 +252,23 @@ public class BusinessEventConsumer {
                 if (BusinessOperationEventType.VERIFICATION_REUPLOAD_REQUIRED
                         .equals(verificationReuploadRequiredEvent.getEventType())) {
 
-                    businessApplicationService.requestApplicationReupload(
-                            verificationReuploadRequiredEvent.getBusinessId(),
-                            verificationReuploadRequiredEvent.getReason(),
-                            verificationReuploadRequiredEvent.getPerformedBy()
-                    );
+                    BusinessApplication app = businessApplicationRepository
+                            .findByBusinessId(verificationReuploadRequiredEvent.getBusinessId()).orElse(null);
+                    if (app != null) {
+                        app.setApplicationStatus(BusinessApplicationStatus.REUPLOAD_REQUIRED);
+                        businessApplicationRepository.save(app);
+                    }
+
+                    BusinessVerification ver = businessVerificationRepository
+                            .findByBusinessId(verificationReuploadRequiredEvent.getBusinessId()).orElse(null);
+                    if (ver != null) {
+                        ver.setVerificationStatus(VerificationStatus.REUPLOAD_REQUIRED);
+                        businessVerificationRepository.save(ver);
+                    }
 
                     log.info(
-                            "Business application marked for reupload after verification: businessId={}, applicationId={}",
-                            verificationReuploadRequiredEvent.getBusinessId(),
-                            verificationReuploadRequiredEvent.getApplicationId()
+                            "Business application marked for reupload after verification event: businessId={}",
+                            verificationReuploadRequiredEvent.getBusinessId()
                     );
                 }
 

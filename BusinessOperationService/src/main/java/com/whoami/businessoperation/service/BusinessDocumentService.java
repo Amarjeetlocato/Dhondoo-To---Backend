@@ -13,10 +13,6 @@ public interface BusinessDocumentService {
             UploadBusinessDocumentRequest request
     );
 
-    BusinessDocumentResponse getDocument(
-    		String documentId
-    );
-
     List<BusinessDocumentResponse> getBusinessDocuments(
     		String businessId
     );
@@ -29,6 +25,6 @@ public interface BusinessDocumentService {
     );
 
     void deleteDocument(
-    		String documentId
+            String documentId
     );
 }

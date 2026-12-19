@@ -40,15 +40,6 @@ public class BusinessDocumentController {
                 );
     }
 
-    @GetMapping("/{documentId}")
-    public ResponseEntity<BusinessDocumentResponse> getDocument(
-            @PathVariable String documentId) {
-
-        return ResponseEntity.ok(
-                businessDocumentService.getDocument(documentId)
-        );
-    }
-
     @GetMapping("/business/{businessId}")
     public ResponseEntity<List<BusinessDocumentResponse>>
     getBusinessDocuments(
@@ -60,9 +51,9 @@ public class BusinessDocumentController {
         );
     }
 
-    @PutMapping("/{documentId}/status")
+    @PutMapping("/admin/{documentId}/status")
     public ResponseEntity<BusinessDocumentResponse>
-    updateDocumentStatus(
+    updateDocumentStatusAdmin(
             @PathVariable String documentId,
             @RequestParam DocumentStatus status,
             @RequestParam(required = false) String rejectionReason,

@@ -18,14 +18,6 @@ public interface BusinessApplicationRepository
             String businessId
     );
 
-    Optional<BusinessApplication> findByOwnerUserIdAndBusinessId(
-            String ownerUserId,
-            String businessId
-    );
-
-    List<BusinessApplication> findByOwnerUserId(
-            String ownerUserId
-    );
 
     List<BusinessApplication> findByApplicationStatus(
             BusinessApplicationStatus applicationStatus

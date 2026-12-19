@@ -20,6 +20,16 @@ public class BusinessDocumentResponse {
 
     private String applicationId;
 
+    private String verificationId;
+
+    public String getVerificationId() {
+        return verificationId;
+    }
+
+    public void setVerificationId(String verificationId) {
+        this.verificationId = verificationId;
+    }
+
     private DocumentType documentType;
 
     private String documentUrl;

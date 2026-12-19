@@ -6,9 +6,12 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.whoami.businessoperation.domain.entity.BusinessApplication;
 import com.whoami.businessoperation.domain.entity.BusinessVerification;
 import com.whoami.businessoperation.domain.entity.BusinessVerificationHistory;
 import com.whoami.businessoperation.domain.enums.AuditAction;
+import com.whoami.businessoperation.domain.enums.BusinessApplicationStatus;
+import com.whoami.businessoperation.domain.enums.BusinessOperationalStatus;
 import com.whoami.businessoperation.domain.enums.VerificationAction;
 import com.whoami.businessoperation.domain.enums.VerificationStatus;
 import com.whoami.businessoperation.dto.request.ReviewVerificationRequest;
@@ -18,7 +21,6 @@ import com.whoami.businessoperation.kafka.BusinessEventProducer;
 import com.whoami.businessoperation.repository.BusinessApplicationRepository;
 import com.whoami.businessoperation.repository.BusinessVerificationHistoryRepository;
 import com.whoami.businessoperation.repository.BusinessVerificationRepository;
-import com.whoami.businessoperation.service.BusinessApplicationService;
 import com.whoami.businessoperation.service.BusinessAuditService;
 import com.whoami.businessoperation.service.BusinessVerificationService;
 
@@ -37,7 +39,6 @@ public class BusinessVerificationServiceImpl
     private final BusinessApplicationRepository businessApplicationRepository;
     private final BusinessAuditService businessAuditService;
     private final BusinessEventProducer businessEventProducer;
-    private final BusinessApplicationService businessApplicationService;
 
     @Override
     public BusinessVerificationResponse createVerification(
@@ -49,10 +50,11 @@ public class BusinessVerificationServiceImpl
         }
 
         if (applicationId == null || applicationId.isBlank()) {
-            applicationId = businessApplicationRepository.findByBusinessId(businessId)
-                    .map(com.whoami.businessoperation.domain.entity.BusinessApplication::getApplicationId)
-                    .orElse("APP_" + businessId);
+            throw new IllegalArgumentException("applicationId is required");
         }
+
+        BusinessApplication application = businessApplicationRepository.findByApplicationId(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Business application not found for applicationId: " + applicationId));
 
         if (verificationRepository.existsByBusinessId(businessId)) {
             log.info("Verification already exists for businessId={}, returning existing verification record", businessId);
@@ -119,9 +121,8 @@ public class BusinessVerificationServiceImpl
         BusinessVerification verification = getVerificationEntity(businessId);
         VerificationStatus previousStatus = verification.getVerificationStatus();
 
-        // 🛡️ PREVENT DOWNGRADE: If business is already VERIFICATION_APPROVED, retain VERIFICATION_APPROVED!
         if (previousStatus == VerificationStatus.VERIFICATION_APPROVED) {
-            log.info("Business {} is already VERIFICATION_APPROVED. Retaining VERIFICATION_APPROVED status after payment completion.", businessId);
+            log.info("Business {} is already VERIFICATION_APPROVED. Retaining status.", businessId);
             saveHistory(
                     verification,
                     VerificationAction.PAYMENT_COMPLETED,
@@ -136,6 +137,13 @@ public class BusinessVerificationServiceImpl
 
         verification.setVerificationStatus(VerificationStatus.PAYMENT_COMPLETED);
         BusinessVerification saved = verificationRepository.save(verification);
+
+        BusinessApplication app = businessApplicationRepository.findByBusinessId(businessId).orElse(null);
+        if (app != null) {
+            app.setApplicationStatus(BusinessApplicationStatus.PAYMENT_PENDING);
+            businessApplicationRepository.save(app);
+            log.info("Updated BusinessApplication status for businessId={}", businessId);
+        }
 
         saveHistory(
                 saved,
@@ -160,6 +168,8 @@ public class BusinessVerificationServiceImpl
 
         return mapToResponse(saved);
     }
+
+
 
     @Override
     public BusinessVerificationResponse updateVerificationStatus(
@@ -188,14 +198,6 @@ public class BusinessVerificationServiceImpl
 
         if (status == VerificationStatus.VERIFICATION_APPROVED) {
             saved.setApprovedAt(LocalDateTime.now());
-            try {
-                org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
-                String shopUrl = "http://localhost:8084/internal/businesses/" + businessId + "/verification-status?verified=true";
-                restTemplate.put(shopUrl, null);
-                log.info("Notified shop-service REST API of verification approval for businessId={}", businessId);
-            } catch (Exception e) {
-                log.warn("Could not call shop-service REST API for verification approval: {}", e.getMessage());
-            }
             businessEventProducer.publishVerificationApprovedEvent(
                     saved,
                     "ADMIN",
@@ -423,13 +425,13 @@ public class BusinessVerificationServiceImpl
                 verification.setRejectedAt(null);
 
                 try {
-                    if (businessApplicationRepository.findByBusinessId(verification.getBusinessId()).isPresent()) {
-                        businessApplicationService.approveApplication(
-                                verification.getBusinessId(),
-                                request.getReviewedBy()
-                        );
-                    } else {
-                        log.info("No BusinessApplication record found for businessId={}, skipping application auto-approval.", verification.getBusinessId());
+                    BusinessApplication app = businessApplicationRepository.findByBusinessId(verification.getBusinessId()).orElse(null);
+                    if (app != null) {
+                        app.setApplicationStatus(BusinessApplicationStatus.APPROVED);
+                        app.setOperationalStatus(BusinessOperationalStatus.ACTIVE);
+                        app.setApprovedAt(now);
+                        businessApplicationRepository.save(app);
+                        log.info("Auto-approved BusinessApplication for businessId={}", verification.getBusinessId());
                     }
                 } catch (Exception e) {
                     log.warn("Could not auto-approve application for businessId {}: {}", verification.getBusinessId(), e.getMessage());
@@ -504,7 +506,7 @@ public class BusinessVerificationServiceImpl
         }
 
         return historyRepository
-                .findByBusinessIdOrderByCreatedAtDesc(businessId);
+                .findByBusinessIdOrderByCreatedAtAsc(businessId);
     }
 
     @Override

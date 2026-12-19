@@ -17,8 +17,16 @@ public class UploadBusinessDocumentRequest {
     @NotBlank(message = "Business ID is required")
     private String businessId;
 
-    @NotBlank(message = "Application ID is required")
-    private String applicationId;
+    @NotBlank(message = "Verification ID is required")
+    private String verificationId;
+
+    public String getVerificationId() {
+        return verificationId;
+    }
+
+    public void setVerificationId(String verificationId) {
+        this.verificationId = verificationId;
+    }
 
     @NotNull(message = "Document type is required")
     private DocumentType documentType;
