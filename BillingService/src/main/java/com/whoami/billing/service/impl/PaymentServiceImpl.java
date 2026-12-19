@@ -10,12 +10,15 @@ import org.springframework.transaction.annotation.Transactional;
 import com.whoami.billing.domain.entity.Payment;
 import com.whoami.billing.domain.entity.PaymentGateway;
 import com.whoami.billing.domain.entity.PaymentStatus;
+import com.whoami.billing.domain.entity.Subscription;
+import com.whoami.billing.domain.entity.SubscriptionStatus;
 import com.whoami.billing.dto.request.CreatePaymentRequest;
 import com.whoami.billing.dto.response.PaymentResponse;
 import com.whoami.billing.gateway.PaymentGatewayClient;
 import com.whoami.billing.gateway.PaymentGatewayFactory;
 import com.whoami.billing.kafka.BillingEventProducer;
 import com.whoami.billing.repository.PaymentRepository;
+import com.whoami.billing.repository.SubscriptionRepository;
 import com.whoami.billing.service.BillingPlanService;
 import com.whoami.billing.service.PaymentService;
 import com.whoami.billing.service.SubscriptionService;
@@ -30,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository repository;
+    private final SubscriptionRepository subscriptionRepository;
     private final BillingEventProducer billingEventProducer;
     private final BillingPlanService billingPlanService;
     private final SubscriptionService subscriptionService;
@@ -39,34 +43,54 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public PaymentResponse create(CreatePaymentRequest request) {
 
-        // Idempotency / Double-Pay Check
-        // Check if there is already a PENDING or SUCCESS payment for this exact customer & planType.
-        // We do this BEFORE hitting Razorpay to prevent creating duplicate orders.
-        java.util.List<Payment> activePayments = repository.findByCustomerIdAndPlanTypeAndStatusIn(
-                request.getCustomerId(),
-                request.getPlanType(),
-                java.util.List.of(PaymentStatus.CREATED, PaymentStatus.SUCCESS)
-        );
+        String customerId = request.getCustomerId().trim();
+        String planType = request.getPlanType().trim().toUpperCase();
 
-        if (!activePayments.isEmpty()) {
-            Payment existing = activePayments.get(0);
-            if (existing.getStatus() == PaymentStatus.SUCCESS) {
-                // If they already paid, don't let them pay again (especially useful for VERIFICATION)
-                if ("VERIFICATION".equalsIgnoreCase(request.getPlanType())) {
-                     throw new IllegalStateException("Customer is already verified.");
-                }
-                // For subscriptions, if they just paid, we might want to let them pay *again* to extend, 
-                // but usually, a frontend should just block it. If they have a PENDING order, return it.
+        // 1. Block duplicate verification payment (for VERIFICATION or COMBO)
+        if ("VERIFICATION".equals(planType) || "COMBO".equals(planType)) {
+            boolean alreadyVerified = !repository.findByCustomerIdAndPlanTypeAndStatusIn(
+                    customerId, "VERIFICATION", java.util.List.of(PaymentStatus.SUCCESS)
+            ).isEmpty() || !repository.findByCustomerIdAndPlanTypeAndStatusIn(
+                    customerId, "COMBO", java.util.List.of(PaymentStatus.SUCCESS)
+            ).isEmpty();
+            if (alreadyVerified && "VERIFICATION".equals(planType)) {
+                throw new IllegalStateException("Customer is already verified.");
             }
-            
-            if (existing.getStatus() == PaymentStatus.CREATED) {
-                log.info("Returning existing pending payment order for customer {} and plan {}", request.getCustomerId(), request.getPlanType());
-                return mapToResponse(existing);
+            if (alreadyVerified && "COMBO".equals(planType)) {
+                throw new IllegalStateException("Customer is already verified. Please choose a subscription plan instead of Combo.");
             }
         }
 
-        BigDecimal finalAmount = billingPlanService.getAmountByPlanType(request.getPlanType());
-        
+        // 2. Block duplicate subscription purchase while an active subscription exists
+        if ("DAILY".equals(planType) || "MONTHLY".equals(planType) || "COMBO".equals(planType)) {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            java.util.Optional<Subscription> activeSub = subscriptionRepository
+                    .findByCustomerIdAndStatus(customerId, SubscriptionStatus.ACTIVE)
+                    .stream()
+                    .filter(sub -> sub.getEndDate() == null || !sub.getEndDate().isBefore(today))
+                    .findFirst();
+            if (activeSub.isPresent()) {
+                String validUntil = activeSub.get().getEndDate() != null
+                        ? activeSub.get().getEndDate().toString()
+                        : "active";
+                throw new IllegalStateException("Your subscription is already active until " + validUntil + ".");
+            }
+        }
+
+        // 3. Reuse an existing CREATED (pending) order to prevent duplicate Razorpay orders
+        java.util.List<Payment> pendingPayments = repository.findByCustomerIdAndPlanTypeAndStatusIn(
+                customerId,
+                planType,
+                java.util.List.of(PaymentStatus.CREATED)
+        );
+        if (!pendingPayments.isEmpty()) {
+            Payment existingPending = pendingPayments.get(0);
+            log.info("Returning existing pending payment order for customer {} and plan {}", customerId, planType);
+            return mapToResponse(existingPending);
+        }
+
+        BigDecimal finalAmount = billingPlanService.getAmountByPlanType(planType);
+
         PaymentGatewayClient gatewayClient = paymentGatewayFactory.getClient(request.getGateway());
 
         String gatewayOrderId = gatewayClient.createPaymentOrder(
@@ -76,8 +100,8 @@ public class PaymentServiceImpl implements PaymentService {
         );
 
         Payment payment = Payment.builder()
-                .customerId(request.getCustomerId())
-                .planType(request.getPlanType())
+                .customerId(customerId)
+                .planType(planType)
                 .gateway(request.getGateway())
                 .gatewayOrderId(gatewayOrderId)
                 .amount(finalAmount)
