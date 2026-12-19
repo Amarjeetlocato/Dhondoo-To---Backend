@@ -34,7 +34,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     public SubscriptionResponse activateOrExtend(String customerId, String planType, PaymentGateway gateway) {
-        if (!"DAILY".equalsIgnoreCase(planType) && !"MONTHLY".equalsIgnoreCase(planType) && !"COMBO".equalsIgnoreCase(planType)) {
+        if (!"DAILY".equalsIgnoreCase(planType) && !"MONTHLY".equalsIgnoreCase(planType)) {
             throw new IllegalArgumentException("Unknown subscription plan type: " + planType);
         }
 

@@ -46,23 +46,18 @@ public class PaymentServiceImpl implements PaymentService {
         String customerId = request.getCustomerId().trim();
         String planType = request.getPlanType().trim().toUpperCase();
 
-        // 1. Block duplicate verification payment (for VERIFICATION or COMBO)
-        if ("VERIFICATION".equals(planType) || "COMBO".equals(planType)) {
+        // 1. Block duplicate verification payment (for VERIFICATION)
+        if ("VERIFICATION".equals(planType)) {
             boolean alreadyVerified = !repository.findByCustomerIdAndPlanTypeAndStatusIn(
                     customerId, "VERIFICATION", java.util.List.of(PaymentStatus.SUCCESS)
-            ).isEmpty() || !repository.findByCustomerIdAndPlanTypeAndStatusIn(
-                    customerId, "COMBO", java.util.List.of(PaymentStatus.SUCCESS)
             ).isEmpty();
-            if (alreadyVerified && "VERIFICATION".equals(planType)) {
+            if (alreadyVerified) {
                 throw new IllegalStateException("Customer is already verified.");
-            }
-            if (alreadyVerified && "COMBO".equals(planType)) {
-                throw new IllegalStateException("Customer is already verified. Please choose a subscription plan instead of Combo.");
             }
         }
 
         // 2. Block duplicate subscription purchase while an active subscription exists
-        if ("DAILY".equals(planType) || "MONTHLY".equals(planType) || "COMBO".equals(planType)) {
+        if ("DAILY".equals(planType) || "MONTHLY".equals(planType)) {
             LocalDateTime now = LocalDateTime.now();
             java.util.Optional<Subscription> activeSub = subscriptionRepository
                     .findByCustomerIdAndStatus(customerId, SubscriptionStatus.ACTIVE)
@@ -175,13 +170,6 @@ public class PaymentServiceImpl implements PaymentService {
                 subscriptionService.activateOrExtend(customerId, planType, saved.getGateway());
                 billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
                 log.info("{} subscription payment successful. Activated subscription and published CapabilityEnabledEvent for businessId={}", planType, customerId);
-                break;
-
-            case "COMBO":
-                billingEventProducer.publishVerificationApproved(customerId, saved.getId().toString());
-                subscriptionService.activateOrExtend(customerId, "MONTHLY", saved.getGateway());
-                billingEventProducer.publishCapabilityEnabled(customerId, "SUBSCRIPTION", saved.getId().toString());
-                log.info("Combo payment successful. Verified and subscribed businessId={}", customerId);
                 break;
 
             default:

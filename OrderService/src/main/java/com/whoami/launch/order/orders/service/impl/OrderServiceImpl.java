@@ -34,6 +34,8 @@ import com.whoami.launch.order.orders.entity.ProductSnapshot;
 import com.whoami.launch.order.orders.repository.OrderItemRepository;
 import com.whoami.launch.order.orders.repository.OrderRepository;
 import com.whoami.launch.order.orders.repository.ProductSnapshotRepository;
+import com.whoami.launch.order.enums.OrderCapability;
+import com.whoami.launch.order.orders.service.OrderAccessService;
 import com.whoami.launch.order.orders.service.OrderService;
 import com.whoami.launch.order.delivery.DeliveryGatewayClient;
 import com.whoami.launch.order.delivery.DeliveryGatewayFactory;
@@ -54,6 +56,7 @@ public class OrderServiceImpl implements OrderService {
     private final ProductSnapshotRepository productSnapshotRepository;
     private final OrderKafkaProducer orderKafkaProducer;
     private final DeliveryGatewayFactory deliveryGatewayFactory;
+    private final OrderAccessService orderAccessService;
 
     @Value("${shop.service.url:http://localhost:8084}")
     private String shopServiceUrl;
@@ -85,6 +88,9 @@ public class OrderServiceImpl implements OrderService {
 
             String businessId = entry.getKey();
             List<Cart> items = entry.getValue();
+
+            // 1. Validate Business Capability & Free Limits for Order Placement
+            orderAccessService.validateOrderCapability(businessId, OrderCapability.ORDER_PLACEMENT);
 
             // Validate Store Open Status & Accepting Orders setting in shop-service
             String bOwnerUserId = null;
@@ -826,6 +832,9 @@ public class OrderServiceImpl implements OrderService {
         if (targetBusinessId.isEmpty()) {
             throw new BadRequestException("Shop/businessId is required to create a receipt");
         }
+
+        // Validate Business Capability & Free Limits for Receipt Creation
+        orderAccessService.validateOrderCapability(targetBusinessId, OrderCapability.RECEIPT_CREATION);
 
         String customerName = request.getCustomerName() != null ? request.getCustomerName().trim() : "";
         String customerPhone = request.getCustomerPhone() != null ? request.getCustomerPhone().trim() : "";

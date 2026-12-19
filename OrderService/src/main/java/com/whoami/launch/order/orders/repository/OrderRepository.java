@@ -16,4 +16,8 @@ public interface OrderRepository
     List<Order> findByBusinessId(String businessId);
 
     Optional<Order> findByOrderId(String orderId);
+
+    long countByBusinessId(String businessId);
+
+    long countByBusinessIdAndFulfillmentType(String businessId, String fulfillmentType);
 }

@@ -30,9 +30,4 @@ public class BillingPlanController {
     public ResponseEntity<BigDecimal> getMonthlySubscriptionAmount() {
         return ResponseEntity.ok(billingPlanService.getAmountByPlanType("MONTHLY"));
     }
-
-    @GetMapping("/combo")
-    public ResponseEntity<BigDecimal> getComboAmount() {
-        return ResponseEntity.ok(billingPlanService.getAmountByPlanType("COMBO"));
-    }
 }
