@@ -10,7 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -25,11 +25,11 @@ public class SubscriptionExpiryJob {
     @Scheduled(cron = "0 0 * * * *")
     @Transactional
     public void expireSubscriptions() {
-        LocalDate today = LocalDate.now();
-        log.info("Running subscription expiry job for date: {}", today);
+        LocalDateTime now = LocalDateTime.now();
+        log.info("Running subscription expiry job for timestamp: {}", now);
 
-        // Fetch subscriptions where status is ACTIVE and endDate is strictly before today
-        List<Subscription> expiredSubs = subscriptionRepository.findByStatusAndEndDateBefore(SubscriptionStatus.ACTIVE, today);
+        // Fetch subscriptions where status is ACTIVE and endDate is strictly before now
+        List<Subscription> expiredSubs = subscriptionRepository.findByStatusAndEndDateBefore(SubscriptionStatus.ACTIVE, now);
 
         int expiredCount = 0;
         for (Subscription sub : expiredSubs) {

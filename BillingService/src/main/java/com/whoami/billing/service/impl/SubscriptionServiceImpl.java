@@ -42,8 +42,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         Optional<Subscription> existingSub = repository.findByCustomerIdAndStatus(customerId, SubscriptionStatus.ACTIVE).stream().findFirst();
 
         Subscription subscription;
-        java.time.LocalDate now = java.time.LocalDate.now();
-        java.time.LocalDate newEndTime;
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime newEndTime;
 
         if (existingSub.isPresent()) {
             subscription = existingSub.get();
@@ -75,7 +75,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return mapToResponse(saved);
     }
 
-    private java.time.LocalDate calculateEndTime(java.time.LocalDate baseDate, String planType) {
+    private LocalDateTime calculateEndTime(LocalDateTime baseDate, String planType) {
         if ("DAILY".equalsIgnoreCase(planType)) {
             return baseDate.plusDays(1);
         } else {
@@ -123,6 +123,12 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     private SubscriptionResponse mapToResponse(Subscription subscription) {
+        Long remainingSeconds = null;
+        if (subscription.getEndDate() != null && subscription.getStatus() == SubscriptionStatus.ACTIVE) {
+            long diff = java.time.Duration.between(LocalDateTime.now(), subscription.getEndDate()).getSeconds();
+            remainingSeconds = Math.max(0L, diff);
+        }
+
         return SubscriptionResponse.builder()
                 .id(subscription.getId())
                 .customerId(subscription.getCustomerId())
@@ -133,6 +139,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .startDate(subscription.getStartDate())
                 .endDate(subscription.getEndDate())
                 .nextBillingDate(subscription.getNextBillingDate())
+                .remainingSeconds(remainingSeconds)
                 .createdAt(subscription.getCreatedAt())
                 .updatedAt(subscription.getUpdatedAt())
                 .build();

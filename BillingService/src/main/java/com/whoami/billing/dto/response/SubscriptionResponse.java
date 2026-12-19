@@ -4,7 +4,6 @@ import com.whoami.billing.domain.entity.PaymentGateway;
 import com.whoami.billing.domain.entity.SubscriptionStatus;
 import lombok.*;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -27,11 +26,13 @@ public class SubscriptionResponse {
 
     private SubscriptionStatus status;
 
-    private LocalDate startDate;
+    private LocalDateTime startDate;
 
-    private LocalDate nextBillingDate;
+    private LocalDateTime nextBillingDate;
 
-    private LocalDate endDate;
+    private LocalDateTime endDate;
+
+    private Long remainingSeconds;
 
     private LocalDateTime createdAt;
 

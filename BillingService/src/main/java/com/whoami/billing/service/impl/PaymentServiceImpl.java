@@ -63,11 +63,11 @@ public class PaymentServiceImpl implements PaymentService {
 
         // 2. Block duplicate subscription purchase while an active subscription exists
         if ("DAILY".equals(planType) || "MONTHLY".equals(planType) || "COMBO".equals(planType)) {
-            java.time.LocalDate today = java.time.LocalDate.now();
+            LocalDateTime now = LocalDateTime.now();
             java.util.Optional<Subscription> activeSub = subscriptionRepository
                     .findByCustomerIdAndStatus(customerId, SubscriptionStatus.ACTIVE)
                     .stream()
-                    .filter(sub -> sub.getEndDate() == null || !sub.getEndDate().isBefore(today))
+                    .filter(sub -> sub.getEndDate() == null || !sub.getEndDate().isBefore(now))
                     .findFirst();
             if (activeSub.isPresent()) {
                 String validUntil = activeSub.get().getEndDate() != null

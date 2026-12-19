@@ -1,6 +1,6 @@
 package com.whoami.billing.repository;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,11 +27,11 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
 
     List<Subscription> findByStatusAndNextBillingDateLessThanEqual(
             SubscriptionStatus status,
-            LocalDate date
+            LocalDateTime date
     );
 
     List<Subscription> findByStatusAndEndDateBefore(
             SubscriptionStatus status,
-            LocalDate date
+            LocalDateTime date
     );
 }
