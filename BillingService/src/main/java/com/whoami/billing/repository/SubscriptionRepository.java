@@ -29,4 +29,9 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
             SubscriptionStatus status,
             LocalDate date
     );
+
+    List<Subscription> findByStatusAndEndDateBefore(
+            SubscriptionStatus status,
+            LocalDate date
+    );
 }
