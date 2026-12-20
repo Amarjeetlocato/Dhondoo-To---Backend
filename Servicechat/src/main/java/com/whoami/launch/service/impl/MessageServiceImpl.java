@@ -268,6 +268,22 @@ public class MessageServiceImpl implements MessageService {
                 .map(this::mapToDTO);
     }
 
+    @Override
+    @Transactional
+    public void deleteMessage(String messageId) {
+        if (messageId == null || messageId.isBlank()) return;
+        messageRepository.findByMessageId(messageId).ifPresent(messageRepository::delete);
+    }
+
+    @Override
+    @Transactional
+    public void deleteMessages(List<String> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) return;
+        for (String id : messageIds) {
+            deleteMessage(id);
+        }
+    }
+
     private void notifyReceiver(
             Message message) {
 

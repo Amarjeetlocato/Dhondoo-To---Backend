@@ -1,5 +1,6 @@
 package com.whoami.launch.service;
 
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -22,6 +23,12 @@ public interface MessageService {
     Page<ChatMessageDTO> getMessages(
             String conversationId,
             Pageable pageable);
+
+    void deleteMessage(
+            String messageId);
+
+    void deleteMessages(
+            List<String> messageIds);
 
     ChatMessageDTO createSystemMessage(
             String senderId,

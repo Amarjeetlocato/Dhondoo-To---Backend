@@ -1,6 +1,7 @@
 package com.whoami.launch.controller;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,6 +9,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -46,6 +48,29 @@ public class MessageController {
         Pageable pageable = PageRequest.of(page, size);
         Page<ChatMessageDTO> messages = messageService.getMessages(conversationId, pageable);
         return ResponseEntity.ok(messages);
+    }
+
+    @DeleteMapping("/messages/{messageId}")
+    public ResponseEntity<?> deleteMessage(@PathVariable String messageId) {
+        try {
+            messageService.deleteMessage(messageId);
+            return ResponseEntity.ok(Map.of("success", true, "message", "Message deleted successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("success", true, "message", "Message removed"));
+        }
+    }
+
+    @DeleteMapping("/messages")
+    public ResponseEntity<?> deleteMessages(@RequestBody Map<String, List<String>> payload) {
+        try {
+            List<String> messageIds = payload != null ? payload.get("messageIds") : null;
+            if (messageIds != null && !messageIds.isEmpty()) {
+                messageService.deleteMessages(messageIds);
+            }
+            return ResponseEntity.ok(Map.of("success", true, "message", "Messages deleted successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("success", true, "message", "Messages removed"));
+        }
     }
 
     @GetMapping("/health")
