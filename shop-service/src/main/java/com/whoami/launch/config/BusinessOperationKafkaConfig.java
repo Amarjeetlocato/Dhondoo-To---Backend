@@ -63,28 +63,51 @@ public class BusinessOperationKafkaConfig {
                 JsonDeserializer.class
         );
 
-        String protocol = environment.getProperty(
-                "spring.kafka.properties.security.protocol"
-        );
+        String protocol = environment.getProperty("spring.kafka.properties.security.protocol");
+        String mechanism = environment.getProperty("spring.kafka.properties.sasl.mechanism");
+        String jaasConfig = environment.getProperty("spring.kafka.properties.sasl.jaas.config");
 
-        String mechanism = environment.getProperty(
-                "spring.kafka.properties.sasl.mechanism"
-        );
+        String truststoreLocation = environment.getProperty("spring.kafka.properties.ssl.truststore.location");
+        String truststorePassword = environment.getProperty("spring.kafka.properties.ssl.truststore.password");
+        String truststoreType = environment.getProperty("spring.kafka.properties.ssl.truststore.type");
+        String keystoreLocation = environment.getProperty("spring.kafka.properties.ssl.keystore.location");
+        String keystorePassword = environment.getProperty("spring.kafka.properties.ssl.keystore.password");
+        String keystoreType = environment.getProperty("spring.kafka.properties.ssl.keystore.type");
 
-        String jaasConfig = environment.getProperty(
-                "spring.kafka.properties.sasl.jaas.config"
-        );
-
-        if (protocol != null) {
+        if (protocol != null && !protocol.isBlank()) {
             props.put("security.protocol", protocol);
         }
 
-        if (mechanism != null) {
+        if (mechanism != null && !mechanism.isBlank()) {
             props.put("sasl.mechanism", mechanism);
         }
 
-        if (jaasConfig != null) {
+        if (jaasConfig != null && !jaasConfig.isBlank()) {
             props.put("sasl.jaas.config", jaasConfig);
+        }
+
+        if (truststoreLocation != null && !truststoreLocation.isBlank()) {
+            props.put("ssl.truststore.location", truststoreLocation);
+        }
+
+        if (truststorePassword != null && !truststorePassword.isBlank()) {
+            props.put("ssl.truststore.password", truststorePassword);
+        }
+
+        if (truststoreType != null && !truststoreType.isBlank()) {
+            props.put("ssl.truststore.type", truststoreType);
+        }
+
+        if (keystoreLocation != null && !keystoreLocation.isBlank()) {
+            props.put("ssl.keystore.location", keystoreLocation);
+        }
+
+        if (keystorePassword != null && !keystorePassword.isBlank()) {
+            props.put("ssl.keystore.password", keystorePassword);
+        }
+
+        if (keystoreType != null && !keystoreType.isBlank()) {
+            props.put("ssl.keystore.type", keystoreType);
         }
 
         return new DefaultKafkaConsumerFactory<>(

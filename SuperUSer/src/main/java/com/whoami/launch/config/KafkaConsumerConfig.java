@@ -23,6 +23,20 @@ public class KafkaConsumerConfig {
     private String saslMechanism;
     @Value("${spring.kafka.properties.sasl.jaas.config:}")
     private String saslJaasConfig;
+
+    @Value("${spring.kafka.properties.ssl.truststore.location:}")
+    private String truststoreLocation;
+    @Value("${spring.kafka.properties.ssl.truststore.password:}")
+    private String truststorePassword;
+    @Value("${spring.kafka.properties.ssl.truststore.type:}")
+    private String truststoreType;
+    @Value("${spring.kafka.properties.ssl.keystore.location:}")
+    private String keystoreLocation;
+    @Value("${spring.kafka.properties.ssl.keystore.password:}")
+    private String keystorePassword;
+    @Value("${spring.kafka.properties.ssl.keystore.type:}")
+    private String keystoreType;
+
     @Bean
     public ConsumerFactory<String, Object> consumerFactory() {
         Map<String, Object> config = new HashMap<>();
@@ -33,11 +47,35 @@ public class KafkaConsumerConfig {
         config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class);
         config.put(ErrorHandlingDeserializer.VALUE_DESERIALIZER_CLASS, JsonDeserializer.class);
         config.put(JsonDeserializer.TRUSTED_PACKAGES, "*");
-        if (hasSaslConfiguration()) {
+
+        if (securityProtocol != null && !securityProtocol.isBlank()) {
             config.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, securityProtocol);
+        }
+        if (saslMechanism != null && !saslMechanism.isBlank()) {
             config.put(SaslConfigs.SASL_MECHANISM, saslMechanism);
+        }
+        if (saslJaasConfig != null && !saslJaasConfig.isBlank()) {
             config.put(SaslConfigs.SASL_JAAS_CONFIG, saslJaasConfig);
         }
+        if (truststoreLocation != null && !truststoreLocation.isBlank()) {
+            config.put("ssl.truststore.location", truststoreLocation);
+        }
+        if (truststorePassword != null && !truststorePassword.isBlank()) {
+            config.put("ssl.truststore.password", truststorePassword);
+        }
+        if (truststoreType != null && !truststoreType.isBlank()) {
+            config.put("ssl.truststore.type", truststoreType);
+        }
+        if (keystoreLocation != null && !keystoreLocation.isBlank()) {
+            config.put("ssl.keystore.location", keystoreLocation);
+        }
+        if (keystorePassword != null && !keystorePassword.isBlank()) {
+            config.put("ssl.keystore.password", keystorePassword);
+        }
+        if (keystoreType != null && !keystoreType.isBlank()) {
+            config.put("ssl.keystore.type", keystoreType);
+        }
+
         return new DefaultKafkaConsumerFactory<>(
                 config,
                 new StringDeserializer(),
