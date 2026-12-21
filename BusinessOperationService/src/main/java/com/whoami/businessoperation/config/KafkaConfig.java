@@ -1,5 +1,7 @@
 package com.whoami.businessoperation.config;
 
+// Trigger rebuild for SSL update
+
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
