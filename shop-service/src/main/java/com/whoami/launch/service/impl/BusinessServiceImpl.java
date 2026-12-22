@@ -101,9 +101,12 @@ public class BusinessServiceImpl implements BusinessService {
             business.setBusinessId("BUSINESS_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase());
         }
 
-        Optional<Business> existingByMobile = businessRepository.findByMobileNumber(business.getMobileNumber());
+        String mobile = business.getMobileNumber() != null ? business.getMobileNumber().trim() : "";
+        business.setMobileNumber(mobile);
+
+        Optional<Business> existingByMobile = businessRepository.findByMobileNumber(mobile);
         if (existingByMobile.isPresent()) {
-            throw new IllegalArgumentException("A business with mobile number " + business.getMobileNumber() + " already exists");
+            throw new IllegalArgumentException("A business with mobile number " + mobile + " already exists");
         }
 
         String slug = business.getSlug();
@@ -112,6 +115,12 @@ public class BusinessServiceImpl implements BusinessService {
                 slug = SlugUtil.generate(business.getBusinessName());
             } while (businessRepository.existsBySlug(slug));
             business.setSlug(slug);
+        } else {
+            String trimmedSlug = slug.trim();
+            if (businessRepository.existsBySlug(trimmedSlug)) {
+                throw new IllegalArgumentException("A business with slug '" + trimmedSlug + "' already exists");
+            }
+            business.setSlug(trimmedSlug);
         }
 
         Business savedBusiness = businessRepository.save(business);

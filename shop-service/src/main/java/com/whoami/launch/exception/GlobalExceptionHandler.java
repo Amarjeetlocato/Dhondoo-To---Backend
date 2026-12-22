@@ -2,6 +2,7 @@ package com.whoami.launch.exception;
 
 import java.util.stream.Collectors;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -79,6 +80,23 @@ public class GlobalExceptionHandler {
         log.warn("Bad request parameter/body: {}", ex.getMessage());
         return ResponseEntity.badRequest()
                 .body(ApiResponse.error(ex.getMessage()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<?>> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex) {
+
+        log.warn("Data integrity violation: {}", ex.getMessage());
+        String msg = "A business with duplicate details (mobile number, slug, or ID) already exists";
+        Throwable cause = ex.getCause();
+        if (cause != null && cause.getMessage() != null) {
+            String causeMsg = cause.getMessage();
+            if (causeMsg.contains("Data truncation") || causeMsg.contains("Data too long")) {
+                msg = "Input field length is too long for database column";
+            }
+        }
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.error(msg));
     }
 
     @ExceptionHandler(Exception.class)

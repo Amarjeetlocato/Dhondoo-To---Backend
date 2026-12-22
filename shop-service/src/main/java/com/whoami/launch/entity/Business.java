@@ -58,7 +58,7 @@ public class Business {
      */
     @Column(
             nullable = false,
-            length = 30
+            length = 100
     )
     private String userId;
 
