@@ -40,7 +40,7 @@ public class SuperUserEventConsumer {
     }
 
     @KafkaListener(
-            topics = {KafkaTopics.SHOP_EVENTS, KafkaTopics.BUSINESS_EVENTS, KafkaTopics.USER_EVENTS},
+            topics = {"${KAFKA_TOPIC_SHOP_EVENTS:shop-events}", "${KAFKA_TOPIC_BUSINESS_EVENTS:business-events}", "${KAFKA_TOPIC_USER_EVENTS:user-events}"},
             groupId = "superuser-group"
     )
     public void consumeDomainEvents(ConsumerRecord<String, Object> record) {

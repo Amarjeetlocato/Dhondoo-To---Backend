@@ -19,7 +19,7 @@ public class CustomerProfileEventConsumer {
     private final CustomerProfileRepository customerProfileRepository;
 
     @KafkaListener(
-            topics = "customer-events",
+            topics = "${KAFKA_TOPIC_CUSTOMER_EVENTS:customer-events}",
             groupId = "shop-customer-group",
             containerFactory = "kafkaListenerContainerFactory"
     )

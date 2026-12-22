@@ -20,7 +20,7 @@ public class ProductEventConsumer {
 
 
     @KafkaListener(
-            topics = KafkaTopics.PRODUCT_EVENTS,
+            topics = "${KAFKA_TOPIC_PRODUCT_EVENTS:product-events}",
             groupId = "notification-group"
     )
     public void consume(

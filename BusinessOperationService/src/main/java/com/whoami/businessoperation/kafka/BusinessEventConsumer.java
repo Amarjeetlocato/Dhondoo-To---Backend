@@ -38,7 +38,7 @@ public class BusinessEventConsumer {
     private final BusinessVerificationRepository businessVerificationRepository;
 
     @KafkaListener(
-            topics = KafkaTopics.BUSINESS_EVENTS,
+            topics = "${KAFKA_TOPIC_BUSINESS_EVENTS:business-events}",
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void consumeBusinessEvent(
@@ -74,7 +74,7 @@ public class BusinessEventConsumer {
     }
 
     @KafkaListener(
-            topics = KafkaTopics.BUSINESS_OPERATION_EVENTS,
+            topics = "${KAFKA_TOPIC_BUSINESS_OPERATION_EVENTS:business-operation-events}",
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void consumeBusinessOperationEvent(

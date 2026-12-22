@@ -17,7 +17,7 @@ public class LocationEventConsumer {
     private final LocationRepository locationRepository;
 
     @KafkaListener(
-            topics = "location-events",
+            topics = "${KAFKA_TOPIC_LOCATION_EVENTS:location-events}",
             groupId = "shop-location-group",
             containerFactory = "locationKafkaListenerContainerFactory"
     )

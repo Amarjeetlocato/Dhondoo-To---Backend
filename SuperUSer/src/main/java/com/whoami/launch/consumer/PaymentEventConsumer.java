@@ -62,7 +62,7 @@ public class PaymentEventConsumer {
     }
 
     @KafkaListener(
-            topics = {KafkaTopics.PAYMENT_EVENTS, KafkaTopics.BILLING_EVENTS},
+            topics = {"${KAFKA_TOPIC_PAYMENT_EVENTS:payment-events}", "${KAFKA_TOPIC_BILLING_EVENTS:billing-events}"},
             groupId = "superuser-group"
     )
     public void consumePaymentEvent(ConsumerRecord<String, Object> record) {

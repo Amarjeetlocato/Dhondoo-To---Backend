@@ -17,7 +17,7 @@ public class ServiceEventConsumer {
 
 	private final NotificationService notificationService;
 
-	@KafkaListener(topics = KafkaTopics.SERVICE_EVENTS, groupId = "notification-group")
+	@KafkaListener(topics = "${KAFKA_TOPIC_SERVICE_EVENTS:service-events}", groupId = "notification-group")
 	public void consume(Object event) {
 
 		if (event instanceof ServiceCreatedEvent e) {

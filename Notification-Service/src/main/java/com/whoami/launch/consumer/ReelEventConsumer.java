@@ -18,7 +18,7 @@ public class ReelEventConsumer {
     private final NotificationService notificationService;
 
     @KafkaListener(
-            topics = KafkaTopics.REEL_EVENTS,
+            topics = "${KAFKA_TOPIC_REEL_EVENTS:reel-events}",
             groupId = "notification-group"
     )
     public void consume(Object event) {

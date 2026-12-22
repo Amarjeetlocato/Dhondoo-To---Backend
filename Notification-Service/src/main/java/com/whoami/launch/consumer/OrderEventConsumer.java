@@ -21,7 +21,7 @@ public class OrderEventConsumer {
     private final ObjectMapper objectMapper;
 
     @KafkaListener(
-            topics = KafkaTopics.ORDER_EVENTS,
+            topics = "${KAFKA_TOPIC_ORDER_EVENTS:order-events}",
             groupId = "notification-group"
     )
     public void consumeOrderEvent(ConsumerRecord<String, Object> record) {

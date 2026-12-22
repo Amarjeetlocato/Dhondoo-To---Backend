@@ -24,7 +24,7 @@ public class NotificationConsumer {
     private final ObjectMapper objectMapper;
 
     @KafkaListener(
-            topics = {"notification-topic", "notification-events"},
+            topics = {"${KAFKA_TOPIC_NOTIFICATION_TOPIC:notification-topic}", "${KAFKA_TOPIC_NOTIFICATION_EVENTS:notification-events}"},
             groupId = "notification-group"
     )
     public void consume(ConsumerRecord<String, Object> record) {

@@ -26,7 +26,7 @@ public class BusinessEventConsumer {
     private final 	NotificationService notificationService;
 
     @KafkaListener(
-            topics = KafkaTopics.BUSINESS_EVENTS,
+            topics = "${KAFKA_TOPIC_BUSINESS_EVENTS:business-events}",
             groupId = "notification-group"
     )
     public void consume(ConsumerRecord<String, Object> record) {

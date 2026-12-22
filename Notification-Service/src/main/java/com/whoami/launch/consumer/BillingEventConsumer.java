@@ -26,7 +26,7 @@ public class BillingEventConsumer {
     private final ObjectMapper objectMapper;
 
     @KafkaListener(
-            topics = KafkaTopics.BILLING_EVENTS,
+            topics = "${KAFKA_TOPIC_BILLING_EVENTS:billing-events}",
             groupId = "notification-group"
     )
     public void consumeBillingEvent(ConsumerRecord<String, Object> record) {

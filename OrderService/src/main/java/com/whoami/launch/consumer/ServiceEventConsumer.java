@@ -19,7 +19,7 @@ public class ServiceEventConsumer {
     private final OrderSyncService orderSyncService;
 
     @KafkaListener(
-            topics = KafkaTopics.SERVICE_EVENTS,
+            topics = "${KAFKA_TOPIC_SERVICE_EVENTS:service-events}",
             groupId = "order-group"
     )
     public void consume(Object event) {

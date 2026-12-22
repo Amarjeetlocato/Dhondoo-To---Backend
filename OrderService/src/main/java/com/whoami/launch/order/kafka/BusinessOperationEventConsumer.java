@@ -22,7 +22,7 @@ public class BusinessOperationEventConsumer {
     private final OrderAccessStateRepository accessStateRepository;
 
     @KafkaListener(
-            topics = KafkaTopics.BUSINESS_OPERATION_EVENTS,
+            topics = "${KAFKA_TOPIC_BUSINESS_OPERATION_EVENTS:business-operation-events}",
             groupId = "${spring.kafka.consumer.group-id:order-business-operation-group}"
     )
     @Transactional

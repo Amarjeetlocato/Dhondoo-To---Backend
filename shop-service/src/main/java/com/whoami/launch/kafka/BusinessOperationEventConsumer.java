@@ -25,7 +25,7 @@ public class BusinessOperationEventConsumer {
     private final BusinessAccessStateRepository accessStateRepository;
 
     @KafkaListener(
-            topics = "business-operation-events",
+            topics = "${KAFKA_TOPIC_BUSINESS_OPERATION_EVENTS:business-operation-events}",
             groupId = "shop-business-operation-group",
             containerFactory = "businessOperationKafkaListenerContainerFactory"
     )
