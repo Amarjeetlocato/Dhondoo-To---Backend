@@ -187,6 +187,18 @@ public class BusinessEventConsumer {
                         applicationCreatedEvent.getApplicationId()
                 );
 
+                if (applicationCreatedEvent.getBusinessId() != null && !businessApplicationRepository.existsByBusinessId(applicationCreatedEvent.getBusinessId())) {
+                    CreateBusinessApplicationRequest request = CreateBusinessApplicationRequest.builder()
+                            .businessId(applicationCreatedEvent.getBusinessId())
+                            .ownerUserId(applicationCreatedEvent.getUserId())
+                            .businessType(BusinessType.RETAIL)
+                            .businessName("Business Application")
+                            .description(applicationCreatedEvent.getDescription())
+                            .build();
+                    businessApplicationService.createApplication(request);
+                    log.info("Auto-created BusinessApplication from ApplicationCreatedEvent for businessId={}", applicationCreatedEvent.getBusinessId());
+                }
+
             } else if (event instanceof ApplicationSubmittedEvent applicationSubmittedEvent) {
 
                 log.info(
