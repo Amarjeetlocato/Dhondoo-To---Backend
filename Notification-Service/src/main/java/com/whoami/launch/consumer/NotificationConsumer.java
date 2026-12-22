@@ -1,5 +1,7 @@
 package com.whoami.launch.consumer;
 
+// Trigger rebuild for Notification-Service
+
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
