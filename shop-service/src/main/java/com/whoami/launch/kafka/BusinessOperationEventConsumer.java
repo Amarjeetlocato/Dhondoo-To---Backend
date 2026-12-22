@@ -1,5 +1,6 @@
 package com.whoami.launch.kafka;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.locato.constants.events.businessoperation.CapabilityDisabledEvent;
 import com.locato.constants.events.businessoperation.CapabilityEnabledEvent;
 import com.locato.constants.events.businessoperation.CapabilitySuspendedEvent;
@@ -17,12 +18,15 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class BusinessOperationEventConsumer {
 
     private final BusinessAccessStateRepository accessStateRepository;
+    private final ObjectMapper objectMapper;
 
     @KafkaListener(
             topics = "${KAFKA_TOPIC_BUSINESS_OPERATION_EVENTS:business-operation-events}",
@@ -34,9 +38,28 @@ public class BusinessOperationEventConsumer {
 
         Object event = record.value();
 
+        if (event instanceof Map<?, ?> map) {
+            Object eventTypeObj = map.get("eventType");
+            String eventTypeStr = eventTypeObj != null ? eventTypeObj.toString() : "";
+
+            if ("VERIFICATION_APPROVED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, VerificationApprovedEvent.class);
+            } else if ("VERIFICATION_REJECTED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, VerificationRejectedEvent.class);
+            } else if ("VERIFICATION_REUPLOAD_REQUIRED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, VerificationReuploadRequiredEvent.class);
+            } else if ("CAPABILITY_ENABLED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, CapabilityEnabledEvent.class);
+            } else if ("CAPABILITY_DISABLED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, CapabilityDisabledEvent.class);
+            } else if ("CAPABILITY_SUSPENDED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, CapabilitySuspendedEvent.class);
+            }
+        }
+
         log.info(
                 "BusinessOperation event class = {}",
-                event.getClass().getName()
+                event != null ? event.getClass().getName() : "null"
         );
 
         if (event instanceof VerificationApprovedEvent verificationEvent) {

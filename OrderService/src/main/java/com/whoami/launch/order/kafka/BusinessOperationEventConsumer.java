@@ -1,5 +1,6 @@
 package com.whoami.launch.order.kafka;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.locato.constants.events.businessoperation.CapabilityDisabledEvent;
 import com.locato.constants.events.businessoperation.CapabilityEnabledEvent;
 import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
@@ -14,12 +15,15 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class BusinessOperationEventConsumer {
 
     private final OrderAccessStateRepository accessStateRepository;
+    private final ObjectMapper objectMapper;
 
     @KafkaListener(
             topics = "${KAFKA_TOPIC_BUSINESS_OPERATION_EVENTS:business-operation-events}",
@@ -29,6 +33,21 @@ public class BusinessOperationEventConsumer {
     public void consume(Object payload) {
 
         Object event = (payload instanceof ConsumerRecord<?, ?> record) ? record.value() : payload;
+
+        if (event instanceof Map<?, ?> map) {
+            Object eventTypeObj = map.get("eventType");
+            String eventTypeStr = eventTypeObj != null ? eventTypeObj.toString() : "";
+
+            if ("VERIFICATION_APPROVED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, VerificationApprovedEvent.class);
+            } else if ("VERIFICATION_REJECTED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, VerificationRejectedEvent.class);
+            } else if ("CAPABILITY_ENABLED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, CapabilityEnabledEvent.class);
+            } else if ("CAPABILITY_DISABLED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, CapabilityDisabledEvent.class);
+            }
+        }
 
         log.info("OrderService received business operation event: {}", event != null ? event.getClass().getSimpleName() : "null");
 
@@ -49,7 +68,7 @@ public class BusinessOperationEventConsumer {
         } else if (event instanceof CapabilityDisabledEvent capabilityEvent) {
             if ("SUBSCRIPTION".equalsIgnoreCase(capabilityEvent.getCapabilityType())) {
                 updateSubscription(capabilityEvent.getBusinessId(), false);
-                log.info("🚫 OrderService: Subscription EXPIRED/DISABLED for businessId={}. Access features instantly restricted.", capabilityEvent.getBusinessId());
+                log.info("OrderService: Subscription EXPIRED/DISABLED for businessId={}. Access features instantly restricted.", capabilityEvent.getBusinessId());
             }
         }
     }
