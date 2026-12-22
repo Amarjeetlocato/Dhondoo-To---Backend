@@ -1,5 +1,6 @@
 package com.whoami.businessoperation.kafka;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.locato.constants.events.business.BusinessCreatedEvent;
 import com.locato.constants.events.businessoperation.ApplicationCreatedEvent;
 import com.locato.constants.events.businessoperation.ApplicationCreationRequestedEvent;
@@ -28,6 +29,8 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -36,41 +39,49 @@ public class BusinessEventConsumer {
     private final BusinessApplicationService businessApplicationService;
     private final BusinessApplicationRepository businessApplicationRepository;
     private final BusinessVerificationRepository businessVerificationRepository;
+    private final ObjectMapper objectMapper;
 
     @KafkaListener(
             topics = "${KAFKA_TOPIC_BUSINESS_EVENTS:business-events}",
             groupId = "${spring.kafka.consumer.group-id}"
     )
     public void consumeBusinessEvent(
-            BusinessCreatedEvent event,
+            Object rawEvent,
             Acknowledgment acknowledgment) {
 
-        log.info(
-                "Received business event: eventId={}, eventType={}, businessId={}, userId={}",
-                event.getEventId(),
-                event.getEventType(),
-                event.getBusinessId(),
-                event.getUserId()
-        );
-
         try {
-            if (event.getBusinessId() != null && !businessApplicationRepository.existsByBusinessId(event.getBusinessId())) {
-                CreateBusinessApplicationRequest request = CreateBusinessApplicationRequest.builder()
-                        .businessId(event.getBusinessId())
-                        .ownerUserId(event.getUserId())
-                        .businessType(BusinessType.RETAIL)
-                        .businessName(event.getBusinessName())
-                        .phone(event.getMobileNumber())
-                        .description("Auto-created application for " + event.getBusinessName())
-                        .build();
-                businessApplicationService.createApplication(request);
-                log.info("Auto-created draft BusinessApplication from BusinessCreatedEvent for businessId={}", event.getBusinessId());
+            Object event = rawEvent;
+            if (event instanceof Map<?, ?> map) {
+                event = objectMapper.convertValue(map, BusinessCreatedEvent.class);
             }
-        } catch (Exception e) {
-            log.warn("Could not auto-create application from BusinessCreatedEvent for {}: {}", event.getBusinessId(), e.getMessage());
-        }
 
-        acknowledgment.acknowledge();
+            if (event instanceof BusinessCreatedEvent businessCreatedEvent) {
+                log.info(
+                        "Received business event: eventId={}, eventType={}, businessId={}, userId={}",
+                        businessCreatedEvent.getEventId(),
+                        businessCreatedEvent.getEventType(),
+                        businessCreatedEvent.getBusinessId(),
+                        businessCreatedEvent.getUserId()
+                );
+
+                if (businessCreatedEvent.getBusinessId() != null && !businessApplicationRepository.existsByBusinessId(businessCreatedEvent.getBusinessId())) {
+                    CreateBusinessApplicationRequest request = CreateBusinessApplicationRequest.builder()
+                            .businessId(businessCreatedEvent.getBusinessId())
+                            .ownerUserId(businessCreatedEvent.getUserId())
+                            .businessType(BusinessType.RETAIL)
+                            .businessName(businessCreatedEvent.getBusinessName())
+                            .phone(businessCreatedEvent.getMobileNumber())
+                            .description("Auto-created application for " + businessCreatedEvent.getBusinessName())
+                            .build();
+                    businessApplicationService.createApplication(request);
+                    log.info("Auto-created draft BusinessApplication from BusinessCreatedEvent for businessId={}", businessCreatedEvent.getBusinessId());
+                }
+            }
+            acknowledgment.acknowledge();
+        } catch (Exception e) {
+            log.warn("Could not process BusinessCreatedEvent: {}", e.getMessage(), e);
+            acknowledgment.acknowledge();
+        }
     }
 
     @KafkaListener(
@@ -85,6 +96,27 @@ public class BusinessEventConsumer {
 
             Object event = record.value();
 
+            if (event instanceof Map<?, ?> map) {
+                Object eventTypeObj = map.get("eventType");
+                String eventTypeStr = eventTypeObj != null ? eventTypeObj.toString() : "";
+
+                log.info("Deserializing Map event payload with eventTypeStr={}", eventTypeStr);
+
+                if ("APPLICATION_CREATION_REQUESTED".equalsIgnoreCase(eventTypeStr)) {
+                    event = objectMapper.convertValue(map, ApplicationCreationRequestedEvent.class);
+                } else if ("APPLICATION_CREATED".equalsIgnoreCase(eventTypeStr)) {
+                    event = objectMapper.convertValue(map, ApplicationCreatedEvent.class);
+                } else if ("APPLICATION_SUBMITTED".equalsIgnoreCase(eventTypeStr)) {
+                    event = objectMapper.convertValue(map, ApplicationSubmittedEvent.class);
+                } else if ("VERIFICATION_APPROVED".equalsIgnoreCase(eventTypeStr)) {
+                    event = objectMapper.convertValue(map, VerificationApprovedEvent.class);
+                } else if ("VERIFICATION_REJECTED".equalsIgnoreCase(eventTypeStr)) {
+                    event = objectMapper.convertValue(map, VerificationRejectedEvent.class);
+                } else if ("VERIFICATION_REUPLOAD_REQUIRED".equalsIgnoreCase(eventTypeStr)) {
+                    event = objectMapper.convertValue(map, VerificationReuploadRequiredEvent.class);
+                }
+            }
+
             if (event instanceof ApplicationCreationRequestedEvent requestEvent) {
 
                 log.info(
@@ -94,8 +126,7 @@ public class BusinessEventConsumer {
                         requestEvent.getUserId()
                 );
 
-                if (BusinessOperationEventType.APPLICATION_CREATION_REQUESTED
-                        .equals(requestEvent.getEventType())) {
+                if (requestEvent.getEventType() != null && "APPLICATION_CREATION_REQUESTED".equalsIgnoreCase(requestEvent.getEventType().toString())) {
 
                     CreateBusinessApplicationRequest request =
                             CreateBusinessApplicationRequest.builder()
@@ -106,9 +137,8 @@ public class BusinessEventConsumer {
                                             requestEvent.getUserId()
                                     )
                                     .businessType(
-                                            BusinessType.valueOf(
-                                                    requestEvent.getBusinessType()
-                                            )
+                                            requestEvent.getBusinessType() != null ?
+                                                    BusinessType.valueOf(requestEvent.getBusinessType().toUpperCase()) : BusinessType.RETAIL
                                     )
                                     .businessName(
                                             requestEvent.getBusinessName()
@@ -172,8 +202,7 @@ public class BusinessEventConsumer {
                         verificationApprovedEvent.getVerificationId()
                 );
 
-                if (BusinessOperationEventType.VERIFICATION_APPROVED
-                        .equals(verificationApprovedEvent.getEventType())) {
+                if (verificationApprovedEvent.getEventType() != null && "VERIFICATION_APPROVED".equalsIgnoreCase(verificationApprovedEvent.getEventType().toString())) {
 
                     java.time.LocalDateTime now = java.time.LocalDateTime.now();
 
@@ -211,8 +240,7 @@ public class BusinessEventConsumer {
                         verificationRejectedEvent.getVerificationId()
                 );
 
-                if (BusinessOperationEventType.VERIFICATION_REJECTED
-                        .equals(verificationRejectedEvent.getEventType())) {
+                if (verificationRejectedEvent.getEventType() != null && "VERIFICATION_REJECTED".equalsIgnoreCase(verificationRejectedEvent.getEventType().toString())) {
 
                     java.time.LocalDateTime now = java.time.LocalDateTime.now();
 
@@ -249,8 +277,7 @@ public class BusinessEventConsumer {
                         verificationReuploadRequiredEvent.getVerificationId()
                 );
 
-                if (BusinessOperationEventType.VERIFICATION_REUPLOAD_REQUIRED
-                        .equals(verificationReuploadRequiredEvent.getEventType())) {
+                if (verificationReuploadRequiredEvent.getEventType() != null && "VERIFICATION_REUPLOAD_REQUIRED".equalsIgnoreCase(verificationReuploadRequiredEvent.getEventType().toString())) {
 
                     BusinessApplication app = businessApplicationRepository
                             .findByBusinessId(verificationReuploadRequiredEvent.getBusinessId()).orElse(null);
@@ -276,7 +303,7 @@ public class BusinessEventConsumer {
 
                 log.debug(
                         "Ignoring unsupported business operation event: {}",
-                        event.getClass().getName()
+                        event != null ? event.getClass().getName() : "null"
                 );
             }
 
