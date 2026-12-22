@@ -14,7 +14,6 @@ import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
 import com.locato.constants.events.businessoperation.VerificationRejectedEvent;
 import com.locato.constants.events.businessoperation.VerificationReuploadRequiredEvent;
 import com.locato.constants.events.chat.ChatNotificationEvent;
-import com.locato.constants.topics.KafkaTopics;
 import com.whoami.launch.service.NotificationService;
 
 import lombok.RequiredArgsConstructor;
@@ -105,11 +104,11 @@ public class BusinessEventConsumer {
     }
     
     @KafkaListener(
-    	    topics = KafkaTopics.CHAT_EVENTS,
-    	    groupId = "notification-group"
-    	)
-    	public void consumeChatNotification(
-    	        ChatNotificationEvent event) {
+            topics = "${KAFKA_TOPIC_CHAT_EVENTS:chat-events}",
+            groupId = "notification-group"
+        )
+        public void consumeChatNotification(
+                ChatNotificationEvent event) {
 
         if (event != null && event.getReceiverId() != null) {
             String title = (event.getSenderName() != null && !event.getSenderName().isBlank())
@@ -142,7 +141,7 @@ public class BusinessEventConsumer {
     }
 
     @KafkaListener(
-            topics = KafkaTopics.BUSINESS_OPERATION_EVENTS,
+            topics = "${KAFKA_TOPIC_BUSINESS_OPERATION_EVENTS:business-operation-events}",
             groupId = "notification-group"
     )
     public void consumeBusinessOperationEvent(ConsumerRecord<String, Object> record) {
