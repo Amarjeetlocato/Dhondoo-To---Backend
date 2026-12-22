@@ -81,6 +81,7 @@ public class BusinessApplicationServiceImpl
                     application.setLongitude(request.getLongitude());
                 }
                 BusinessApplication updated = businessApplicationRepository.save(application);
+                publishApplicationCreatedEvent(updated);
                 return mapToResponse(updated);
             }
             return mapToResponse(application);
