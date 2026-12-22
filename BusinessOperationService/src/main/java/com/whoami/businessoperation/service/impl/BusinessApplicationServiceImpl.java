@@ -47,19 +47,49 @@ public class BusinessApplicationServiceImpl
             throw new IllegalArgumentException("Business ID is required");
         }
 
-        if (businessApplicationRepository.existsByBusinessId(
-                request.getBusinessId())) {
+        BusinessApplication application = businessApplicationRepository
+                .findByBusinessId(request.getBusinessId())
+                .orElse(null);
 
-            throw new IllegalStateException(
-                    "Business application already exists for businessId: "
-                            + request.getBusinessId()
-            );
+        if (application != null) {
+            if (application.getApplicationStatus() == BusinessApplicationStatus.DRAFT) {
+                if (request.getOwnerUserId() != null && !request.getOwnerUserId().isBlank()) {
+                    application.setOwnerUserId(request.getOwnerUserId());
+                }
+                if (request.getBusinessType() != null) {
+                    application.setBusinessType(request.getBusinessType());
+                }
+                if (request.getBusinessName() != null && !request.getBusinessName().isBlank()) {
+                    application.setBusinessName(request.getBusinessName());
+                }
+                if (request.getDescription() != null) {
+                    application.setDescription(request.getDescription());
+                }
+                if (request.getPhone() != null) {
+                    application.setPhone(request.getPhone());
+                }
+                if (request.getEmail() != null) {
+                    application.setEmail(request.getEmail());
+                }
+                if (request.getAddress() != null) {
+                    application.setAddress(request.getAddress());
+                }
+                if (request.getLatitude() != null) {
+                    application.setLatitude(request.getLatitude());
+                }
+                if (request.getLongitude() != null) {
+                    application.setLongitude(request.getLongitude());
+                }
+                BusinessApplication updated = businessApplicationRepository.save(application);
+                return mapToResponse(updated);
+            }
+            return mapToResponse(application);
         }
 
-        BusinessApplication application =
-                new BusinessApplication();
+        application = new BusinessApplication();
 
         application.setBusinessId(request.getBusinessId());
+        application.setOwnerUserId(request.getOwnerUserId());
         application.setBusinessType(request.getBusinessType());
         application.setBusinessName(request.getBusinessName());
         application.setDescription(request.getDescription());
@@ -144,6 +174,10 @@ public class BusinessApplicationServiceImpl
 
         response.setBusinessId(
                 application.getBusinessId()
+        );
+
+        response.setOwnerUserId(
+                application.getOwnerUserId()
         );
 
         response.setBusinessType(

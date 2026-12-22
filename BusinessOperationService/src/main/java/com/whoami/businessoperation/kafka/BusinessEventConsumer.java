@@ -128,6 +128,15 @@ public class BusinessEventConsumer {
 
                 if (requestEvent.getEventType() != null && "APPLICATION_CREATION_REQUESTED".equalsIgnoreCase(requestEvent.getEventType().toString())) {
 
+                    BusinessType type = BusinessType.RETAIL;
+                    if (requestEvent.getBusinessType() != null) {
+                        try {
+                            type = BusinessType.valueOf(requestEvent.getBusinessType().toUpperCase());
+                        } catch (IllegalArgumentException ex) {
+                            log.warn("Invalid businessType [{}] in ApplicationCreationRequestedEvent, falling back to RETAIL", requestEvent.getBusinessType());
+                        }
+                    }
+
                     CreateBusinessApplicationRequest request =
                             CreateBusinessApplicationRequest.builder()
                                     .businessId(
@@ -136,10 +145,7 @@ public class BusinessEventConsumer {
                                     .ownerUserId(
                                             requestEvent.getUserId()
                                     )
-                                    .businessType(
-                                            requestEvent.getBusinessType() != null ?
-                                                    BusinessType.valueOf(requestEvent.getBusinessType().toUpperCase()) : BusinessType.RETAIL
-                                    )
+                                    .businessType(type)
                                     .businessName(
                                             requestEvent.getBusinessName()
                                     )
@@ -166,7 +172,7 @@ public class BusinessEventConsumer {
                     businessApplicationService.createApplication(request);
 
                     log.info(
-                            "Business application created from request event: businessId={}",
+                            "Business application created/updated from request event: businessId={}",
                             requestEvent.getBusinessId()
                     );
                 }
