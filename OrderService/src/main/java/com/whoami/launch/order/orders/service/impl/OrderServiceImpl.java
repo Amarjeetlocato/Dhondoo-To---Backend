@@ -102,38 +102,51 @@ public class OrderServiceImpl implements OrderService {
             Double bLat = null;
             Double bLng = null;
 
-            try {
-                org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
-                String shopUrl = shopServiceUrl + "/internal/businesses/" + businessId;
-                org.springframework.http.ResponseEntity<java.util.Map> shopRes = restTemplate.getForEntity(shopUrl, java.util.Map.class);
-                if (shopRes.getStatusCode().is2xxSuccessful() && shopRes.getBody() != null) {
-                    java.util.Map shopData = shopRes.getBody();
-                    String status = (String) shopData.get("businessStatus");
-                    if (status == null) status = (String) shopData.get("status");
-                    Boolean acceptingOrders = (Boolean) shopData.get("acceptingOrders");
+            String[] shopUrls = {
+                    shopServiceUrl + "/internal/businesses/" + businessId,
+                    shopServiceUrl + "/api/businesses/" + businessId,
+                    shopServiceUrl + "/api/businesses/public/" + businessId
+            };
 
-                    if ("CLOSED".equalsIgnoreCase(status) || "TEMPORARILY_CLOSED".equalsIgnoreCase(status) || "SUSPENDED".equalsIgnoreCase(status)) {
-                        throw new BadRequestException("Store is currently CLOSED. Orders cannot be placed at this time.");
-                    }
-                    if (Boolean.FALSE.equals(acceptingOrders)) {
-                        throw new BadRequestException("Store is currently NOT accepting orders.");
-                    }
+            for (String shopUrl : shopUrls) {
+                try {
+                    org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
+                    org.springframework.http.ResponseEntity<java.util.Map> shopRes = restTemplate.getForEntity(shopUrl, java.util.Map.class);
+                    if (shopRes.getStatusCode().is2xxSuccessful() && shopRes.getBody() != null) {
+                        java.util.Map shopData = shopRes.getBody();
+                        String status = (String) shopData.get("businessStatus");
+                        if (status == null) status = (String) shopData.get("status");
+                        Boolean acceptingOrders = (Boolean) shopData.get("acceptingOrders");
 
-                    if (shopData.get("userId") != null) {
-                        bOwnerUserId = shopData.get("userId").toString();
+                        if ("CLOSED".equalsIgnoreCase(status) || "TEMPORARILY_CLOSED".equalsIgnoreCase(status) || "SUSPENDED".equalsIgnoreCase(status)) {
+                            throw new BadRequestException("Store is currently CLOSED. Orders cannot be placed at this time.");
+                        }
+                        if (Boolean.FALSE.equals(acceptingOrders)) {
+                            throw new BadRequestException("Store is currently NOT accepting orders.");
+                        }
+
+                        if (shopData.get("userId") != null) {
+                            bOwnerUserId = shopData.get("userId").toString();
+                        } else if (shopData.get("ownerUserId") != null) {
+                            bOwnerUserId = shopData.get("ownerUserId").toString();
+                        }
+                        bName = (String) (shopData.get("businessName") != null ? shopData.get("businessName") : shopData.get("name"));
+                        bLogo = (String) (shopData.get("logoUrl") != null ? shopData.get("logoUrl") : shopData.get("imageUrl"));
+                        bBanner = (String) shopData.get("bannerUrl");
+                        bPhone = (String) (shopData.get("mobileNumber") != null ? shopData.get("mobileNumber") : shopData.get("phone"));
+                        bAddr = (String) shopData.get("address");
+                        if (shopData.get("latitude") != null) bLat = ((Number) shopData.get("latitude")).doubleValue();
+                        if (shopData.get("longitude") != null) bLng = ((Number) shopData.get("longitude")).doubleValue();
+
+                        if (bOwnerUserId != null && !bOwnerUserId.isBlank()) {
+                            break;
+                        }
                     }
-                    bName = (String) (shopData.get("businessName") != null ? shopData.get("businessName") : shopData.get("name"));
-                    bLogo = (String) (shopData.get("logoUrl") != null ? shopData.get("logoUrl") : shopData.get("imageUrl"));
-                    bBanner = (String) shopData.get("bannerUrl");
-                    bPhone = (String) (shopData.get("mobileNumber") != null ? shopData.get("mobileNumber") : shopData.get("phone"));
-                    bAddr = (String) shopData.get("address");
-                    if (shopData.get("latitude") != null) bLat = ((Number) shopData.get("latitude")).doubleValue();
-                    if (shopData.get("longitude") != null) bLng = ((Number) shopData.get("longitude")).doubleValue();
+                } catch (BadRequestException e) {
+                    throw e;
+                } catch (Exception e) {
+                    log.warn("Could not check store open status for businessId={} via {}: {}", businessId, shopUrl, e.getMessage());
                 }
-            } catch (BadRequestException e) {
-                throw e;
-            } catch (Exception e) {
-                log.warn("Could not check store open status for businessId={}: {}", businessId, e.getMessage());
             }
 
             if (bOwnerUserId == null || bOwnerUserId.isBlank()) {
@@ -173,6 +186,25 @@ public class OrderServiceImpl implements OrderService {
             order.setCustomerLng(
                     request.getCustomerLng()
             );
+
+            String cPhone = request.getCustomerPhone() != null ? request.getCustomerPhone().trim() : null;
+            if (cPhone == null || cPhone.isBlank()) {
+                try {
+                    org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
+                    String custUrl = shopServiceUrl + "/api/customer-profiles/" + customerId;
+                    org.springframework.http.ResponseEntity<java.util.Map> custRes = restTemplate.getForEntity(custUrl, java.util.Map.class);
+                    if (custRes.getStatusCode().is2xxSuccessful() && custRes.getBody() != null) {
+                        java.util.Map custData = custRes.getBody();
+                        if (custData.get("mobileNumber") != null) {
+                            cPhone = custData.get("mobileNumber").toString();
+                        } else if (custData.get("phone") != null) {
+                            cPhone = custData.get("phone").toString();
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            order.setCustomerPhone(cPhone);
 
             List<OrderItem> orderItems =
                     new ArrayList<>();

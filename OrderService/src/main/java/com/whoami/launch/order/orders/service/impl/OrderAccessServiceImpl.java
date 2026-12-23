@@ -7,6 +7,7 @@ import com.whoami.launch.order.orders.repository.OrderRepository;
 import com.whoami.launch.order.orders.service.OrderAccessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
@@ -108,7 +109,14 @@ public class OrderAccessServiceImpl implements OrderAccessService {
         }
 
         if (stateChanged || accessState.getId() == null) {
-            accessState = accessStateRepository.save(accessState);
+            try {
+                accessState = accessStateRepository.save(accessState);
+            } catch (DataIntegrityViolationException ex) {
+                log.warn("Concurrent OrderAccessState creation for businessId={}: {}", businessId, ex.getMessage());
+                accessState = accessStateRepository.findByBusinessId(businessId).orElse(accessState);
+            } catch (Exception ex) {
+                log.warn("Could not save OrderAccessState for businessId={}: {}", businessId, ex.getMessage());
+            }
         }
 
         if (!LIMIT_ENFORCEMENT_ENABLED) {

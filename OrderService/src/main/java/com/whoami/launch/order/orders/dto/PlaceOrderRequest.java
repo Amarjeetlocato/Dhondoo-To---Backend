@@ -16,6 +16,16 @@ public class PlaceOrderRequest {
 
     private Double customerLng;
 
+    private String customerPhone;
+
+    public String getCustomerPhone() {
+        return customerPhone;
+    }
+
+    public void setCustomerPhone(String customerPhone) {
+        this.customerPhone = customerPhone;
+    }
+
     public String getDeliveryAddress() {
         return deliveryAddress;
     }
