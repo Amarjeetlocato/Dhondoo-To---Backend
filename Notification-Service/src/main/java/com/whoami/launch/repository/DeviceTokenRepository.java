@@ -21,6 +21,8 @@ public interface DeviceTokenRepository
 
     List<DeviceToken> findByUserIdAndIsActiveTrue(String userId);
 
+    Optional<DeviceToken> findFirstByDeviceTokenOrderByCreatedAtDesc(String deviceToken);
+
     Optional<DeviceToken> findByDeviceToken(String deviceToken);
 
     Optional<DeviceToken> findByUserIdAndDeviceToken(

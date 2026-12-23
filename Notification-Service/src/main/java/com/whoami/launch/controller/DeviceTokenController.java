@@ -1,6 +1,7 @@
 package com.whoami.launch.controller;
 
 import com.whoami.launch.dto.ApiResponse;
+import com.whoami.launch.dto.DeviceTokenSyncResponse;
 import com.whoami.launch.entity.DeviceToken;
 import com.whoami.launch.service.DeviceTokenService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -55,6 +56,23 @@ public class DeviceTokenController {
         return new ResponseEntity<>(
                 ApiResponse.created(token),
                 HttpStatus.CREATED);
+    }
+
+    @PostMapping("/sync")
+    @Operation(
+            summary = "Smart sync device token",
+            description = "Idempotently register and sync FCM device token, returning confirmation status to frontend"
+    )
+    public ResponseEntity<ApiResponse<DeviceTokenSyncResponse>> syncDeviceToken(
+            @Parameter(description = "User ID") @RequestParam String userId,
+            @Parameter(description = "FCM Device Token") @RequestParam String deviceToken,
+            @Parameter(description = "Device Type (iOS, Android, Web)") @RequestParam(required = false) String deviceType) {
+
+        log.info("Smart syncing device token for user: {}", userId);
+
+        DeviceTokenSyncResponse response = deviceTokenService.syncDeviceToken(userId, deviceToken, deviceType);
+
+        return ResponseEntity.ok(ApiResponse.success(response, "Token synced successfully"));
     }
 
     @GetMapping("/user/{userId}")

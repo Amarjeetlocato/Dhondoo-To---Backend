@@ -1,5 +1,6 @@
 package com.whoami.launch.service;
 
+import com.whoami.launch.dto.DeviceTokenSyncResponse;
 import com.whoami.launch.entity.DeviceToken;
 
 import java.util.List;
@@ -7,6 +8,12 @@ import java.util.List;
 public interface DeviceTokenService {
 
     DeviceToken registerDeviceToken(
+            String userId,
+            String deviceToken,
+            String deviceType
+    );
+
+    DeviceTokenSyncResponse syncDeviceToken(
             String userId,
             String deviceToken,
             String deviceType

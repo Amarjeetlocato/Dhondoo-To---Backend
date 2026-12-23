@@ -1,5 +1,6 @@
 package com.whoami.launch.service.impl;
 
+import com.whoami.launch.dto.DeviceTokenSyncResponse;
 import com.whoami.launch.entity.DeviceToken;
 import com.whoami.launch.repository.DeviceTokenRepository;
 import com.whoami.launch.service.DeviceTokenService;
@@ -31,29 +32,40 @@ public class DeviceTokenServiceImpl
             String deviceToken,
             String deviceType) {
 
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("User ID is required to register device token");
+        }
+        if (deviceToken == null || deviceToken.isBlank()) {
+            throw new IllegalArgumentException("Device token is required");
+        }
+
+        String cleanUserId = userId.trim();
+        String cleanToken = deviceToken.trim();
+        String cleanDeviceType = (deviceType != null && !deviceType.isBlank()) ? deviceType.trim().toUpperCase() : "ANDROID";
+
         log.info(
-                "Registering device token for user: {}",
-                userId
+                "Registering device token for user: {}, deviceType: {}",
+                cleanUserId, cleanDeviceType
         );
 
         try {
 
             var existingToken =
                     deviceTokenRepository
-                            .findByDeviceToken(deviceToken);
+                            .findFirstByDeviceTokenOrderByCreatedAtDesc(cleanToken);
 
             if (existingToken.isPresent()) {
 
                 log.info(
                         "Device token already exists, " +
-                        "updating user association"
+                        "updating user association to {}", cleanUserId
                 );
 
                 DeviceToken token =
                         existingToken.get();
 
-                token.setUserId(userId);
-                token.setDeviceType(deviceType);
+                token.setUserId(cleanUserId);
+                token.setDeviceType(cleanDeviceType);
                 token.setIsActive(true);
 
                 return deviceTokenRepository.save(token);
@@ -61,9 +73,9 @@ public class DeviceTokenServiceImpl
 
             DeviceToken token =
                     DeviceToken.builder()
-                            .userId(userId)
-                            .deviceToken(deviceToken)
-                            .deviceType(deviceType)
+                            .userId(cleanUserId)
+                            .deviceToken(cleanToken)
+                            .deviceType(cleanDeviceType)
                             .isActive(true)
                             .build();
 
@@ -77,11 +89,11 @@ public class DeviceTokenServiceImpl
             );
 
             return deviceTokenRepository
-                    .findByDeviceToken(deviceToken)
+                    .findFirstByDeviceTokenOrderByCreatedAtDesc(cleanToken)
                     .map(existing -> {
 
-                        existing.setUserId(userId);
-                        existing.setDeviceType(deviceType);
+                        existing.setUserId(cleanUserId);
+                        existing.setDeviceType(cleanDeviceType);
                         existing.setIsActive(true);
 
                         return deviceTokenRepository
@@ -90,6 +102,27 @@ public class DeviceTokenServiceImpl
                     })
                     .orElseThrow(() -> ex);
         }
+    }
+
+    @Override
+    @Transactional
+    public DeviceTokenSyncResponse syncDeviceToken(
+            String userId,
+            String deviceToken,
+            String deviceType) {
+
+        DeviceToken registered = registerDeviceToken(userId, deviceToken, deviceType);
+
+        return DeviceTokenSyncResponse.builder()
+                .deviceTokenId(registered.getDeviceTokenId())
+                .userId(registered.getUserId())
+                .deviceToken(registered.getDeviceToken())
+                .deviceType(registered.getDeviceType())
+                .isRegistered(true)
+                .isActive(registered.getIsActive())
+                .lastSyncedAt(registered.getUpdatedAt() != null ? registered.getUpdatedAt() : registered.getCreatedAt())
+                .message("Device token successfully synchronized with server")
+                .build();
     }
 
     @Override
@@ -139,13 +172,18 @@ public class DeviceTokenServiceImpl
     public void deactivateDeviceTokenByString(
             String deviceToken) {
 
+        if (deviceToken == null || deviceToken.isBlank()) {
+            return;
+        }
+
+        String cleanToken = deviceToken.trim();
         log.info(
-                "Deactivating device token: {}",
-                deviceToken
+                "Deactivating device token string: {}",
+                cleanToken
         );
 
         deviceTokenRepository
-                .findByDeviceToken(deviceToken)
+                .findFirstByDeviceTokenOrderByCreatedAtDesc(cleanToken)
                 .ifPresent(token ->
                         deviceTokenRepository.deactivateToken(
                                 token.getDeviceTokenId()

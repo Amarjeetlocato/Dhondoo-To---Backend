@@ -11,7 +11,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "device_tokens", indexes = {
         @Index(name = "idx_device_user_id", columnList = "user_id"),
-        @Index(name = "idx_device_is_active", columnList = "is_active")
+        @Index(name = "idx_device_is_active", columnList = "is_active"),
+        @Index(name = "idx_device_token", columnList = "deviceToken")
 })
 @Data
 @NoArgsConstructor
