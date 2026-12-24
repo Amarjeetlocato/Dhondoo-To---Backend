@@ -272,7 +272,23 @@ public class MessageServiceImpl implements MessageService {
     @Transactional
     public void deleteMessage(String messageId) {
         if (messageId == null || messageId.isBlank()) return;
-        messageRepository.findByMessageId(messageId).ifPresent(messageRepository::delete);
+        messageRepository.findByMessageId(messageId).ifPresent(msg -> {
+            com.whoami.launch.entities.Conversation conv = msg.getConversation();
+            messageRepository.delete(msg);
+            if (conv != null) {
+                messageRepository.findFirstByConversationOrderByTimestampDesc(conv).ifPresentOrElse(
+                    latest -> {
+                        conv.setLastMessage(resolveMessagePreview(latest));
+                        conv.setLastMessageTimestamp(latest.getTimestamp());
+                        conversationRepository.save(conv);
+                    },
+                    () -> {
+                        conv.setLastMessage("🚫 Message deleted");
+                        conversationRepository.save(conv);
+                    }
+                );
+            }
+        });
     }
 
     @Override

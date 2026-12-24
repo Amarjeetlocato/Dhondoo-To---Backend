@@ -21,6 +21,9 @@ public interface MessageRepository
     Optional<Message> findByMessageId(
             String messageId);
 
+    Optional<Message> findFirstByConversationOrderByTimestampDesc(
+            com.whoami.launch.entities.Conversation conversation);
+
     void deleteByMessageId(String messageId);
 
     void deleteByMessageIdIn(List<String> messageIds);
