@@ -1,6 +1,7 @@
 package com.whoami.launch.controller;
 
 import com.whoami.launch.dto.ApiResponse;
+import com.whoami.launch.dto.DeviceTokenRequest;
 import com.whoami.launch.dto.DeviceTokenSyncResponse;
 import com.whoami.launch.entity.DeviceToken;
 import com.whoami.launch.service.DeviceTokenService;
@@ -27,50 +28,90 @@ public class DeviceTokenController {
 
     private final DeviceTokenService deviceTokenService;
 
-    @PostMapping("/register")
+    @PostMapping(value = {"/register", "/register/"})
     @Operation(
             summary = "Register device token",
-            description = "Register a Firebase Cloud Messaging device token for a user"
+            description = "Register a Firebase Cloud Messaging device token for a user (Supports JSON body or query params)"
     )
     public ResponseEntity<ApiResponse<DeviceToken>>
     registerDeviceToken(
+            @RequestBody(required = false) DeviceTokenRequest body,
+
             @Parameter(description = "User ID")
-            @RequestParam String userId,
+            @RequestParam(required = false) String userId,
 
             @Parameter(description = "FCM Device Token")
-            @RequestParam String deviceToken,
+            @RequestParam(required = false) String deviceToken,
 
             @Parameter(description = "Device Type (iOS, Android, Web)")
             @RequestParam(required = false) String deviceType) {
 
+        String targetUserId = (body != null && body.getUserId() != null && !body.getUserId().isBlank())
+                ? body.getUserId() : userId;
+        String targetDeviceToken = (body != null && body.getDeviceToken() != null && !body.getDeviceToken().isBlank())
+                ? body.getDeviceToken() : deviceToken;
+        String targetDeviceType = (body != null && body.getDeviceType() != null && !body.getDeviceType().isBlank())
+                ? body.getDeviceType() : deviceType;
+
+        if (targetUserId == null || targetUserId.isBlank()) {
+            throw new IllegalArgumentException("User ID is required");
+        }
+        if (targetDeviceToken == null || targetDeviceToken.isBlank()) {
+            throw new IllegalArgumentException("Device token is required");
+        }
+
         log.info(
                 "Registering device token for user: {}",
-                userId);
+                targetUserId);
 
         DeviceToken token =
                 deviceTokenService.registerDeviceToken(
-                        userId,
-                        deviceToken,
-                        deviceType);
+                        targetUserId,
+                        targetDeviceToken,
+                        targetDeviceType);
 
         return new ResponseEntity<>(
                 ApiResponse.created(token),
                 HttpStatus.CREATED);
     }
 
-    @PostMapping("/sync")
+    @PostMapping(value = {"/sync", "/sync/"})
     @Operation(
             summary = "Smart sync device token",
-            description = "Idempotently register and sync FCM device token, returning confirmation status to frontend"
+            description = "Idempotently register and sync FCM device token (Supports JSON body or query params)"
     )
     public ResponseEntity<ApiResponse<DeviceTokenSyncResponse>> syncDeviceToken(
-            @Parameter(description = "User ID") @RequestParam String userId,
-            @Parameter(description = "FCM Device Token") @RequestParam String deviceToken,
-            @Parameter(description = "Device Type (iOS, Android, Web)") @RequestParam(required = false) String deviceType) {
+            @RequestBody(required = false) DeviceTokenRequest body,
 
-        log.info("Smart syncing device token for user: {}", userId);
+            @Parameter(description = "User ID")
+            @RequestParam(required = false) String userId,
 
-        DeviceTokenSyncResponse response = deviceTokenService.syncDeviceToken(userId, deviceToken, deviceType);
+            @Parameter(description = "FCM Device Token")
+            @RequestParam(required = false) String deviceToken,
+
+            @Parameter(description = "Device Type (iOS, Android, Web)")
+            @RequestParam(required = false) String deviceType) {
+
+        String targetUserId = (body != null && body.getUserId() != null && !body.getUserId().isBlank())
+                ? body.getUserId() : userId;
+        String targetDeviceToken = (body != null && body.getDeviceToken() != null && !body.getDeviceToken().isBlank())
+                ? body.getDeviceToken() : deviceToken;
+        String targetDeviceType = (body != null && body.getDeviceType() != null && !body.getDeviceType().isBlank())
+                ? body.getDeviceType() : deviceType;
+
+        if (targetUserId == null || targetUserId.isBlank()) {
+            throw new IllegalArgumentException("User ID is required for device token sync");
+        }
+        if (targetDeviceToken == null || targetDeviceToken.isBlank()) {
+            throw new IllegalArgumentException("Device token is required for device token sync");
+        }
+
+        log.info("Smart syncing device token for user: {}", targetUserId);
+
+        DeviceTokenSyncResponse response = deviceTokenService.syncDeviceToken(
+                targetUserId,
+                targetDeviceToken,
+                targetDeviceType);
 
         return ResponseEntity.ok(ApiResponse.success(response, "Token synced successfully"));
     }
