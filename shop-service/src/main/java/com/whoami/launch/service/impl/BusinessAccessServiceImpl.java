@@ -16,7 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 public class BusinessAccessServiceImpl
         implements BusinessAccessService {
 
-    private static final boolean LIMIT_ENFORCEMENT_ENABLED = false;
+    private static final boolean LIMIT_ENFORCEMENT_ENABLED = true;
     private static final long FREE_PRODUCT_LIMIT = 4;
     private static final long FREE_REEL_LIMIT = 3;
     private static final long FREE_SERVICE_LIMIT = 2;
@@ -65,9 +65,9 @@ public class BusinessAccessServiceImpl
         }
 
         /*
-         * UNLIMITED CREATION: Verified + Active Subscription
+         * UNLIMITED CREATION: Active Subscription
          */
-        if (accessState.isVerified() && accessState.isSubscriptionActive()) {
+        if (accessState.isSubscriptionActive()) {
             return;
         }
 
@@ -82,23 +82,12 @@ public class BusinessAccessServiceImpl
         }
 
         /*
-         * Block creation if free limit exceeded and lacking verified/active subscription
+         * Block creation if free limit exceeded and subscription is not active
          */
         String capabilityName = capability.name().toLowerCase();
-
-        if (!accessState.isVerified() && !accessState.isSubscriptionActive()) {
-            throw new IllegalStateException(
-                    "You have reached the free limit (" + freeLimit + " " + capabilityName + "s). Please verify your business and upgrade your subscription plan to create more."
-            );
-        } else if (!accessState.isVerified()) {
-            throw new IllegalStateException(
-                    "You have reached the free limit (" + freeLimit + " " + capabilityName + "s). Please verify your business to create more."
-            );
-        } else {
-            throw new IllegalStateException(
-                    "You have reached the free limit (" + freeLimit + " " + capabilityName + "s). Please upgrade your subscription plan to create more."
-            );
-        }
+        throw new IllegalStateException(
+                "You have reached the free limit (" + freeLimit + " " + capabilityName + "s). Please upgrade your subscription plan to create more."
+        );
     }
 
     private long getFreeLimit(
