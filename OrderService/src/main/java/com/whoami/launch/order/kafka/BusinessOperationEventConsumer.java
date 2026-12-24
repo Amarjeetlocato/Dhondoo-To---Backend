@@ -3,6 +3,7 @@ package com.whoami.launch.order.kafka;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.locato.constants.events.businessoperation.CapabilityDisabledEvent;
 import com.locato.constants.events.businessoperation.CapabilityEnabledEvent;
+import com.locato.constants.events.businessoperation.CapabilitySuspendedEvent;
 import com.locato.constants.events.businessoperation.VerificationApprovedEvent;
 import com.locato.constants.events.businessoperation.VerificationRejectedEvent;
 import com.locato.constants.topics.KafkaTopics;
@@ -46,6 +47,8 @@ public class BusinessOperationEventConsumer {
                 event = objectMapper.convertValue(map, CapabilityEnabledEvent.class);
             } else if ("CAPABILITY_DISABLED".equalsIgnoreCase(eventTypeStr)) {
                 event = objectMapper.convertValue(map, CapabilityDisabledEvent.class);
+            } else if ("CAPABILITY_SUSPENDED".equalsIgnoreCase(eventTypeStr)) {
+                event = objectMapper.convertValue(map, CapabilitySuspendedEvent.class);
             }
         }
 
@@ -69,6 +72,12 @@ public class BusinessOperationEventConsumer {
             if ("SUBSCRIPTION".equalsIgnoreCase(capabilityEvent.getCapabilityType())) {
                 updateSubscription(capabilityEvent.getBusinessId(), false);
                 log.info("OrderService: Subscription EXPIRED/DISABLED for businessId={}. Access features instantly restricted.", capabilityEvent.getBusinessId());
+            }
+
+        } else if (event instanceof CapabilitySuspendedEvent capabilityEvent) {
+            if ("SUBSCRIPTION".equalsIgnoreCase(capabilityEvent.getCapabilityType())) {
+                updateSubscription(capabilityEvent.getBusinessId(), false);
+                log.info("OrderService: Subscription SUSPENDED for businessId={}. Access features restricted.", capabilityEvent.getBusinessId());
             }
         }
     }
