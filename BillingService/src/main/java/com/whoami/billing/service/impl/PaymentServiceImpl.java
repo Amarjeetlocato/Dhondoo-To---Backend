@@ -88,13 +88,16 @@ public class PaymentServiceImpl implements PaymentService {
 
         PaymentGatewayClient gatewayClient = paymentGatewayFactory.getClient(request.getGateway());
 
+        String txnId = "TXN_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+
         String gatewayOrderId = gatewayClient.createPaymentOrder(
-                UUID.randomUUID().toString(),
+                txnId,
                 finalAmount,
                 request.getCurrency()
         );
 
         Payment payment = Payment.builder()
+                .transactionId(txnId)
                 .customerId(customerId)
                 .planType(planType)
                 .gateway(request.getGateway())
