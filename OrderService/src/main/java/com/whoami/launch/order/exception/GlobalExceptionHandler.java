@@ -18,9 +18,23 @@ public class GlobalExceptionHandler {
     }
 
     
+    @ExceptionHandler(com.locato.exception.BusinessLimitExceededException.class)
+    public ResponseEntity<ApiError> handleBusinessLimitExceeded(com.locato.exception.BusinessLimitExceededException ex, WebRequest request) {
+        ApiError body = createError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+        body.setErrorCode(ex.getErrorCode());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiError> handleBadRequest(BadRequestException ex, WebRequest request) {
         ApiError body = createError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})
+    public ResponseEntity<ApiError> handleIllegalStateAndArgument(RuntimeException ex, WebRequest request) {
+        ApiError body = createError(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+        body.setErrorCode("BAD_REQUEST");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 

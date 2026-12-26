@@ -1,12 +1,15 @@
 package com.whoami.launch.order.exception;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.LocalDateTime;
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class ApiError {
 
     private LocalDateTime timestamp;
     private int status;
     private String error;
+    private String errorCode;
     private String message;
     private String path;
 
@@ -32,6 +35,14 @@ public class ApiError {
 
     public void setError(String error) {
         this.error = error;
+    }
+
+    public String getErrorCode() {
+        return errorCode;
+    }
+
+    public void setErrorCode(String errorCode) {
+        this.errorCode = errorCode;
     }
 
     public String getMessage() {

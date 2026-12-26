@@ -13,12 +13,18 @@ import java.time.LocalDateTime;
 public class ApiResponse<T> {
     private boolean success;
     private String message;
+    private String errorCode;
     private T data;
     private LocalDateTime timestamp;
     
     public ApiResponse(boolean success, String message, T data) {
+        this(success, message, null, data);
+    }
+
+    public ApiResponse(boolean success, String message, String errorCode, T data) {
         this.success = success;
         this.message = message;
+        this.errorCode = errorCode;
         this.data = data;
         this.timestamp = LocalDateTime.now();
     }
@@ -28,6 +34,10 @@ public class ApiResponse<T> {
     }
     
     public static <T> ApiResponse<T> error(String message) {
-        return new ApiResponse<>(false, message, null);
+        return new ApiResponse<>(false, message, null, null);
+    }
+
+    public static <T> ApiResponse<T> error(String message, String errorCode) {
+        return new ApiResponse<>(false, message, errorCode, null);
     }
 }

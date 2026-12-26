@@ -45,6 +45,14 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ex.getMessage()));
     }
 
+    @ExceptionHandler(com.locato.exception.BusinessLimitExceededException.class)
+    public ResponseEntity<ApiResponse<?>> handleBusinessLimitExceeded(
+            com.locato.exception.BusinessLimitExceededException ex) {
+
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.error(ex.getMessage(), ex.getErrorCode()));
+    }
+
     @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})
     public ResponseEntity<ApiResponse<?>> handleBadRequest(
             RuntimeException ex) {

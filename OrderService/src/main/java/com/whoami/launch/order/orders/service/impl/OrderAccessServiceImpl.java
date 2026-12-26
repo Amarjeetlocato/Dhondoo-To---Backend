@@ -66,16 +66,26 @@ public class OrderAccessServiceImpl implements OrderAccessService {
             long currentOrderCount = orderRepository.countByBusinessId(businessId);
             if (currentOrderCount >= FREE_ORDER_LIMIT) {
                 log.warn("Order placement blocked: businessId={} reached free limit of {}", businessId, FREE_ORDER_LIMIT);
-                throw new IllegalStateException(
-                        "This shop has reached its free order limit (" + FREE_ORDER_LIMIT + " orders). Please ask the shop owner to upgrade their subscription plan to accept more orders."
+                throw new com.locato.exception.BusinessLimitExceededException(
+                        "ORDER_LIMIT_REACHED",
+                        "This shop has reached its free order limit (" + FREE_ORDER_LIMIT + " orders). Please ask the shop owner to upgrade their subscription plan to accept more orders.",
+                        businessId,
+                        "ORDER",
+                        FREE_ORDER_LIMIT,
+                        currentOrderCount
                 );
             }
         } else if (capability == OrderCapability.RECEIPT_CREATION) {
             long currentReceiptCount = orderRepository.countByBusinessIdAndFulfillmentType(businessId, "COUNTER_PICKUP");
             if (currentReceiptCount >= FREE_RECEIPT_LIMIT) {
                 log.warn("Manual receipt creation blocked: businessId={} reached free limit of {}", businessId, FREE_RECEIPT_LIMIT);
-                throw new IllegalStateException(
-                        "You have reached the free manual receipt limit (" + FREE_RECEIPT_LIMIT + " receipts). Please upgrade your subscription plan to create more receipts."
+                throw new com.locato.exception.BusinessLimitExceededException(
+                        "RECEIPT_LIMIT_REACHED",
+                        "You have reached the free manual receipt limit (" + FREE_RECEIPT_LIMIT + " receipts). Please upgrade your subscription plan to create more receipts.",
+                        businessId,
+                        "RECEIPT",
+                        FREE_RECEIPT_LIMIT,
+                        currentReceiptCount
                 );
             }
         }

@@ -84,9 +84,17 @@ public class BusinessAccessServiceImpl
         /*
          * Block creation if free limit exceeded and subscription is not active
          */
-        String capabilityName = capability.name().toLowerCase();
-        throw new IllegalStateException(
-                "You have reached the free limit (" + freeLimit + " " + capabilityName + "s). Please upgrade your subscription plan to create more."
+        String capabilityName = capability.name().toUpperCase();
+        String errorCode = capabilityName + "_LIMIT_REACHED";
+        log.warn("Business creation blocked: businessId={}, capability={}, currentCount={}, freeLimit={}",
+                businessId, capability, currentCount, freeLimit);
+        throw new com.locato.exception.BusinessLimitExceededException(
+                errorCode,
+                "You have reached the free limit (" + freeLimit + " " + capability.name().toLowerCase() + "s). Please upgrade your subscription plan to create more.",
+                businessId,
+                capabilityName,
+                freeLimit,
+                currentCount
         );
     }
 
