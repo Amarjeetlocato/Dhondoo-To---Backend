@@ -468,6 +468,33 @@ public class NearbyServiceImpl implements NearbyService {
                     .build());
         }
 
+        // Include Daily Statuses from nearby businesses
+        Map<String, BusinessDistance> nearbyBusinesses =
+                findNearbyBusinessMap(latitude, longitude, safeRadius, false);
+
+        for (BusinessDistance bd : nearbyBusinesses.values()) {
+            Business b = bd.business();
+            if (b.getDailyStatus() != null && !b.getDailyStatus().trim().isEmpty()) {
+                Map<String, Object> statusPayload = new java.util.HashMap<>();
+                statusPayload.put("dailyStatus", b.getDailyStatus());
+                statusPayload.put("dailyStatusText", b.getDailyStatus());
+                statusPayload.put("dailyStatusTime", b.getDailyStatusTime() != null ? b.getDailyStatusTime().toString() : null);
+                statusPayload.put("businessName", b.getBusinessName());
+                statusPayload.put("businessLogoUrl", b.getBusinessLogoUrl());
+
+                blended.add(FeedItemDTO.builder()
+                        .feedItemId("STATUS_" + b.getBusinessId())
+                        .itemType("DAILY_STATUS")
+                        .businessId(b.getBusinessId())
+                        .businessName(b.getBusinessName())
+                        .businessLogoUrl(b.getBusinessLogoUrl())
+                        .distanceKm(bd.distance())
+                        .createdAt(b.getDailyStatusTime() != null ? b.getDailyStatusTime() : java.time.LocalDateTime.now())
+                        .payload(statusPayload)
+                        .build());
+            }
+        }
+
         // Sort by distance to keep strictly hyperlocal relevance
         blended.sort(java.util.Comparator.comparingDouble(a -> a.getDistanceKm() != null ? a.getDistanceKm() : 0.0));
 
