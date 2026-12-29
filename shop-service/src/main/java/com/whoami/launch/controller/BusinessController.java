@@ -88,6 +88,16 @@ public class BusinessController {
         return ResponseEntity.ok(state);
     }
 
+    private boolean isBlank(String str) {
+        return str == null || str.trim().isEmpty() || "null".equalsIgnoreCase(str.trim());
+    }
+
+    private boolean hasPaymentDetails(Business b) {
+        return !isBlank(b.getUpiId()) ||
+               !isBlank(b.getUpiId2()) ||
+               !isBlank(b.getPaymentNotes());
+    }
+
     /**
      * 4. GET PAYMENT METHODS
      */
@@ -95,12 +105,17 @@ public class BusinessController {
     public ResponseEntity<Map<String, Object>> getPaymentMethods(@PathVariable String businessId) {
         return businessService.getBusinessById(businessId)
                 .map(b -> {
+                    boolean isConfigured = hasPaymentDetails(b);
                     Map<String, Object> res = new java.util.HashMap<>();
                     res.put("businessId", b.getBusinessId());
+                    res.put("configured", isConfigured);
+
+                    if (!isConfigured) {
+                        res.put("message", "Payment details (UPI ID / Notes) not configured for this shop");
+                    }
+
                     res.put("upiId", b.getUpiId());
                     res.put("upiId2", b.getUpiId2());
-                    res.put("paymentQrCode1Url", b.getPaymentQrCode1Url());
-                    res.put("paymentQrCode2Url", b.getPaymentQrCode2Url());
                     res.put("paymentNotes", b.getPaymentNotes());
                     return ResponseEntity.ok(res);
                 })
