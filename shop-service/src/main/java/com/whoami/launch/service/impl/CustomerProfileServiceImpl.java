@@ -263,8 +263,7 @@ public class CustomerProfileServiceImpl
                 profile.getUserId(),
                 profile.getFullName(),
                 profile.getEmail(),
-                profile.getLogoUrl(),
-                null);
+                profile.getLogoUrl());
     }
 
     @Override

@@ -354,6 +354,31 @@ public class AuthController {
         );
     }
 
+    // ================= UPDATE FULL NAME =================
+
+    @PutMapping("/update-name")
+    public ResponseEntity<ApiResponse<UserResponse>> updateFullName(
+            @RequestBody java.util.Map<String, String> request,
+            Principal principal) {
+
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, "Unauthorized", null));
+        }
+
+        String newName = request != null ? request.get("fullName") : null;
+        if (newName == null || newName.isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body(new ApiResponse<>(false, "FullName is required", null));
+        }
+
+        ApiResponse<UserResponse> response = authService.updateFullName(
+                principal.getName(),
+                newName
+        );
+        return ResponseEntity.ok(response);
+    }
+
     // ================= REFRESH TOKEN =================
 
     @PostMapping("/refresh")

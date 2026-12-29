@@ -550,6 +550,38 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    public ApiResponse<com.whoami.launch.dto.UserResponse> updateFullName(
+            String email,
+            String newFullName) {
+
+        if (newFullName == null || newFullName.isBlank()) {
+            throw new IllegalArgumentException("FullName cannot be empty");
+        }
+
+        User user = userRepository
+                .findByEmail(email)
+                .orElseThrow(() ->
+                        new UserNotFoundException(
+                                "User not found"
+                        ));
+
+        user.setFullName(newFullName.trim());
+        User updated = userRepository.save(user);
+
+        com.whoami.launch.dto.UserResponse response = new com.whoami.launch.dto.UserResponse();
+        response.setUserId(updated.getUserId());
+        response.setFullName(updated.getFullName());
+        response.setEmail(updated.getEmail());
+        response.setVerified(updated.isVerified());
+
+        return new ApiResponse<>(
+                true,
+                "Profile name updated successfully",
+                response
+        );
+    }
+
+    @Override
     public JwtResponse refreshToken(
             String refreshToken) {
 

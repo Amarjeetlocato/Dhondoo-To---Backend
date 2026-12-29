@@ -4,6 +4,7 @@ import com.whoami.launch.dto.ApiResponse;
 import com.whoami.launch.dto.JwtResponse;
 import com.whoami.launch.dto.LoginRequest;
 import com.whoami.launch.dto.RegisterRequest;
+import com.whoami.launch.dto.UserResponse;
 
 public interface AuthService {
 
@@ -30,6 +31,11 @@ public interface AuthService {
     ApiResponse<Void> changeEmail(
             String currentEmail,
             String newEmail
+    );
+
+    ApiResponse<UserResponse> updateFullName(
+            String email,
+            String newFullName
     );
 
     JwtResponse refreshToken(String refreshToken);

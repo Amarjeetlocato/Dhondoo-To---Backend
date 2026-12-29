@@ -91,6 +91,11 @@ public class BusinessOperationEventConsumer {
     private void updateSubscription(String businessId, boolean active) {
         OrderAccessState state = getOrCreate(businessId);
         state.setSubscriptionActive(active);
+        // Reset counter and limit flags when subscription changes (enabled or expired)
+        state.setFreeOrdersCount(0);
+        state.setOrderLimitExceeded(false);
+        state.setFreeReceiptsCount(0);
+        state.setReceiptLimitExceeded(false);
         accessStateRepository.save(state);
     }
 

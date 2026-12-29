@@ -258,6 +258,8 @@ public class OrderServiceImpl implements OrderService {
 
             orderItemRepository.saveAll(orderItems);
 
+            orderAccessService.recordSuccessfulOrder(businessId);
+
             publishOrderLifecycleEvent(
                     savedOrder,
                     orderItems,
@@ -1011,6 +1013,8 @@ public class OrderServiceImpl implements OrderService {
 
         Order savedOrder = orderRepository.save(order);
         orderItemRepository.saveAll(orderItems);
+
+        orderAccessService.recordSuccessfulReceipt(targetBusinessId);
 
         publishOrderLifecycleEvent(
                 savedOrder,

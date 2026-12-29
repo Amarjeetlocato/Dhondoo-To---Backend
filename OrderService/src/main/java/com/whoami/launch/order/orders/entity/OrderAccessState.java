@@ -32,8 +32,56 @@ public class OrderAccessState {
     @Column(name = "subscription_active", nullable = false)
     private boolean subscriptionActive;
 
+    @Builder.Default
+    @Column(name = "free_orders_count", nullable = false)
+    private int freeOrdersCount = 0;
+
+    @Builder.Default
+    @Column(name = "order_limit_exceeded", nullable = false)
+    private boolean orderLimitExceeded = false;
+
+    @Builder.Default
+    @Column(name = "free_receipts_count", nullable = false)
+    private int freeReceiptsCount = 0;
+
+    @Builder.Default
+    @Column(name = "receipt_limit_exceeded", nullable = false)
+    private boolean receiptLimitExceeded = false;
+
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    public int getFreeOrdersCount() {
+        return freeOrdersCount;
+    }
+
+    public void setFreeOrdersCount(int freeOrdersCount) {
+        this.freeOrdersCount = freeOrdersCount;
+    }
+
+    public boolean isOrderLimitExceeded() {
+        return orderLimitExceeded;
+    }
+
+    public void setOrderLimitExceeded(boolean orderLimitExceeded) {
+        this.orderLimitExceeded = orderLimitExceeded;
+    }
+
+    public int getFreeReceiptsCount() {
+        return freeReceiptsCount;
+    }
+
+    public void setFreeReceiptsCount(int freeReceiptsCount) {
+        this.freeReceiptsCount = freeReceiptsCount;
+    }
+
+    public boolean isReceiptLimitExceeded() {
+        return receiptLimitExceeded;
+    }
+
+    public void setReceiptLimitExceeded(boolean receiptLimitExceeded) {
+        this.receiptLimitExceeded = receiptLimitExceeded;
+    }
 
     @PrePersist
     @PreUpdate
