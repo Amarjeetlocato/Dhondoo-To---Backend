@@ -50,9 +50,9 @@ public class BusinessResponseDTO {
 
     private String upiId;
     private String upiId2;
-    private String paymentQrCode1Url;
-    private String paymentQrCode2Url;
+
     private String paymentNotes;
     private Object socialLinks;
     private String bannerUrl;
+    private String businessLogoUrl;
 }

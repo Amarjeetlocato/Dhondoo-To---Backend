@@ -180,11 +180,7 @@ public class Business {
     @Column(name = "upi_id_2", length = 200)
     private String upiId2;
 
-    @Column(name = "payment_qr_code1_url", length = 1000)
-    private String paymentQrCode1Url;
 
-    @Column(name = "payment_qr_code2_url", length = 1000)
-    private String paymentQrCode2Url;
 
     @Column(length = 1000)
     private String paymentNotes;
@@ -194,6 +190,18 @@ public class Business {
 
     @Column(name = "banner_url", columnDefinition = "TEXT")
     private String bannerUrl;
+
+    @Column(name = "business_logo_url", columnDefinition = "TEXT")
+    @JsonProperty("businessLogoUrl")
+    private String businessLogoUrl;
+
+    public String getBusinessLogoUrl() {
+        return businessLogoUrl;
+    }
+
+    public void setBusinessLogoUrl(String businessLogoUrl) {
+        this.businessLogoUrl = businessLogoUrl;
+    }
 
     /**
      * Daily morning status text / location update posted by shopkeeper.

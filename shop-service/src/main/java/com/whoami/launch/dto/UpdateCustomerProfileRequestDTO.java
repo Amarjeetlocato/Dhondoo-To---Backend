@@ -20,4 +20,5 @@ public class UpdateCustomerProfileRequestDTO {
 
     @NotBlank(message = "Logo URL is required")
     private String logoUrl;
+    private String customerBannerUrl;
 }

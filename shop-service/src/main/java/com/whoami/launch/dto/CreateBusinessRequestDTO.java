@@ -71,4 +71,6 @@ public class CreateBusinessRequestDTO {
 
     @NotBlank(message = "Banner URL is required")
     private String bannerUrl;
+
+    private String businessLogoUrl;
 }

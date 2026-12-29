@@ -217,10 +217,10 @@ public class BusinessController {
             businessDetails.setClosingTime(java.time.LocalTime.parse(request.getClosingTime()));
         }
         businessDetails.setBannerUrl(request.getBannerUrl());
+        businessDetails.setBusinessLogoUrl(request.getBusinessLogoUrl());
         businessDetails.setUpiId(request.getUpiId());
         businessDetails.setUpiId2(request.getUpiId2());
-        businessDetails.setPaymentQrCode1Url(request.getPaymentQrCode1Url());
-        businessDetails.setPaymentQrCode2Url(request.getPaymentQrCode2Url());
+
         businessDetails.setPaymentNotes(request.getPaymentNotes());
         businessDetails.setSocialLinks(request.getSocialLinks());
         if (request.getDailyStatus() != null) {

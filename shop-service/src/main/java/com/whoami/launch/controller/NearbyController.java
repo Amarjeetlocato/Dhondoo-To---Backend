@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.whoami.launch.dto.FeedItemDTO;
 import com.whoami.launch.dto.NearbyBusinessDTO;
 import com.whoami.launch.dto.NearbyProductDTO;
 import com.whoami.launch.dto.NearbyReelDTO;
@@ -96,6 +97,25 @@ public class NearbyController {
 
         return ResponseEntity.ok(
                 nearbyService.findNearbyReels(
+                        latitude,
+                        longitude,
+                        clampRadius(radiusKm),
+                        limit
+                )
+        );
+    }
+
+    // ================= UNIFIED BLENDED FEED =================
+
+    @GetMapping("/feed")
+    public ResponseEntity<List<FeedItemDTO>> getNearbyFeed(
+            @RequestParam Double latitude,
+            @RequestParam Double longitude,
+            @RequestParam(defaultValue = "1") Double radiusKm,
+            @RequestParam(defaultValue = "20") int limit) {
+
+        return ResponseEntity.ok(
+                nearbyService.getBlendedFeed(
                         latitude,
                         longitude,
                         clampRadius(radiusKm),

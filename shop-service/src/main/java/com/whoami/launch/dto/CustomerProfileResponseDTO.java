@@ -18,4 +18,5 @@ public class CustomerProfileResponseDTO {
     private String email;
 
     private String logoUrl;
+    private String customerBannerUrl;
 }

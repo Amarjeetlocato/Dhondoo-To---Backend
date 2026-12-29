@@ -24,6 +24,7 @@ public class ServiceDeletedEvent {
     private String serviceId;
     private String serviceName;
     private String serviceThumbnail;
+    private String serviceVideo;
 
     private String businessId;
     private String businessName;

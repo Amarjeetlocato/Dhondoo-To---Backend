@@ -142,12 +142,6 @@ public class BusinessServiceImpl implements BusinessService {
             log.error("Failed to publish business creation events for businessId={}: {}", savedBusiness.getBusinessId(), e.getMessage());
         }
 
-        try {
-            syncBusinessChatProfile(savedBusiness);
-        } catch (Exception e) {
-            log.debug("Could not sync business chat profile: {}", e.getMessage());
-        }
-
         return savedBusiness;
     }
 
@@ -233,15 +227,7 @@ public class BusinessServiceImpl implements BusinessService {
             existingBusiness.setDailyStatusTime(java.time.LocalDateTime.now());
         }
 
-        if (businessDetails.getPaymentQrCode1Url() != null) {
-            existingBusiness.setPaymentQrCode1Url(
-                    businessDetails.getPaymentQrCode1Url());
-        }
 
-        if (businessDetails.getPaymentQrCode2Url() != null) {
-            existingBusiness.setPaymentQrCode2Url(
-                    businessDetails.getPaymentQrCode2Url());
-        }
 
         if (businessDetails.getPaymentNotes() != null) {
             existingBusiness.setPaymentNotes(
@@ -279,36 +265,7 @@ public class BusinessServiceImpl implements BusinessService {
                     "Business details updated");
         }
 
-        try {
-            syncBusinessChatProfile(savedBusiness);
-        } catch (Exception e) {
-            log.debug("Could not sync business chat profile: {}", e.getMessage());
-        }
-
         return savedBusiness;
-    }
-
-    private void syncBusinessChatProfile(Business business) {
-        org.springframework.web.client.RestTemplate restTemplate = new org.springframework.web.client.RestTemplate();
-        String[] chatHosts = {
-            "http://chat-service-chat-service.platform.svc.cluster.local:8085",
-            "http://chat-service:8085",
-            "http://localhost:8085"
-        };
-        java.util.Map<String, String> payload = new java.util.HashMap<>();
-        payload.put("businessId", business.getBusinessId());
-        payload.put("businessName", business.getBusinessName());
-        payload.put("imageUrl", business.getBannerUrl() != null ? business.getBannerUrl() : "");
-
-        for (String host : chatHosts) {
-            try {
-                restTemplate.postForEntity(host + "/api/chat/businesses", payload, java.util.Map.class);
-                log.info("Synced business chat profile to Servicechat for businessId={}", business.getBusinessId());
-                break;
-            } catch (Exception e) {
-                log.debug("Chat service sync skipped at {}: {}", host, e.getMessage());
-            }
-        }
     }
 
     @Override
@@ -419,11 +376,11 @@ public class BusinessServiceImpl implements BusinessService {
                 isPaymentCompleted,
                 business.getUpiId(),
                 business.getUpiId2(),
-                business.getPaymentQrCode1Url(),
-                business.getPaymentQrCode2Url(),
+
                 business.getPaymentNotes(),
                 business.getSocialLinks(),
-                business.getBannerUrl());
+                business.getBannerUrl(),
+                business.getBusinessLogoUrl());
     }
 
     @Override

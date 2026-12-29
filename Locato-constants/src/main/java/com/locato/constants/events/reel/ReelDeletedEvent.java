@@ -23,6 +23,7 @@ public class ReelDeletedEvent {
 
     private String reelId;
     private String reelThumbnail;
+    private String reelVideo;
 
     private String businessId;
     private String businessName;

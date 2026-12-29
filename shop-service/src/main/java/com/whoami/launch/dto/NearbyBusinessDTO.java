@@ -24,6 +24,7 @@ public class NearbyBusinessDTO {
     private String mobileNumber;
 
     private String bannerUrl;
+    private String businessLogoUrl;
     private BusinessStatus businessStatus;
     private Boolean acceptingOrders;
 }

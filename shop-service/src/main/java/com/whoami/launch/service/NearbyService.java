@@ -2,6 +2,7 @@ package com.whoami.launch.service;
 
 import java.util.List;
 
+import com.whoami.launch.dto.FeedItemDTO;
 import com.whoami.launch.dto.NearbyBusinessDTO;
 import com.whoami.launch.dto.NearbyProductDTO;
 import com.whoami.launch.dto.NearbyReelDTO;
@@ -52,6 +53,17 @@ public interface NearbyService {
     List<NearbyReelDTO> findNearbyReels(
             Double latitude,
             Double longitude,
+            Double radiusKm,
+            int limit);
+
+    List<FeedItemDTO> getBlendedFeed(
+            Double latitude,
+            Double longitude,
+            Double radiusKm,
+            int limit);
+
+    List<FeedItemDTO> getBlendedFeed(
+            String userId,
             Double radiusKm,
             int limit);
 }

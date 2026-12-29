@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.whoami.launch.dto.FeedItemDTO;
 import com.whoami.launch.dto.NearbyBusinessDTO;
 import com.whoami.launch.dto.NearbyProductDTO;
 import com.whoami.launch.dto.NearbyReelDTO;
@@ -211,6 +212,7 @@ public class NearbyServiceImpl implements NearbyService {
                             distance,
                             business.getMobileNumber(),
                             business.getBannerUrl(),
+                            business.getBusinessLogoUrl(),
                             business.getBusinessStatus(),
                             business.getAcceptingOrders());
                 })
@@ -381,6 +383,98 @@ public class NearbyServiceImpl implements NearbyService {
                         bd -> bd.business().getBusinessId(),
                         bd -> bd,
                         (a, b) -> a));
+    }
+
+    @Override
+    public List<FeedItemDTO> getBlendedFeed(
+            String userId,
+            Double radiusKm,
+            int limit) {
+
+        Optional<Location> userLocation =
+                locationService.getLocationsByUserId(userId)
+                        .stream()
+                        .findFirst();
+
+        if (userLocation.isEmpty()
+                || userLocation.get().getLatitude() == null
+                || userLocation.get().getLongitude() == null) {
+
+            return List.of();
+        }
+
+        Location location = userLocation.get();
+
+        return getBlendedFeed(
+                location.getLatitude(),
+                location.getLongitude(),
+                radiusKm,
+                limit
+        );
+    }
+
+    @Override
+    public List<FeedItemDTO> getBlendedFeed(
+            Double latitude,
+            Double longitude,
+            Double radiusKm,
+            int limit) {
+
+        double safeRadius = normalizeRadius(radiusKm);
+        int safeLimit = normalizeLimit(limit);
+
+        List<NearbyReelDTO> reels = findNearbyReels(latitude, longitude, safeRadius, safeLimit);
+        List<NearbyProductDTO> products = findNearbyProducts(latitude, longitude, safeRadius, safeLimit);
+        List<NearbyServiceDTO> services = findNearbyServices(latitude, longitude, safeRadius, safeLimit);
+
+        List<FeedItemDTO> blended = new java.util.ArrayList<>();
+
+        for (NearbyReelDTO r : reels) {
+            blended.add(FeedItemDTO.builder()
+                    .feedItemId("REEL_" + r.getReelId())
+                    .itemType("REEL")
+                    .businessId(r.getBusinessId())
+                    .businessName(null)
+                    .businessLogoUrl(null)
+                    .distanceKm(r.getDistance())
+                    .createdAt(null)
+                    .payload(r)
+                    .build());
+        }
+
+        for (NearbyProductDTO p : products) {
+            blended.add(FeedItemDTO.builder()
+                    .feedItemId("PROD_" + p.getProductId())
+                    .itemType("PRODUCT")
+                    .businessId(p.getBusinessId())
+                    .businessName(null)
+                    .businessLogoUrl(null)
+                    .distanceKm(p.getDistance())
+                    .createdAt(null)
+                    .payload(p)
+                    .build());
+        }
+
+        for (NearbyServiceDTO s : services) {
+            blended.add(FeedItemDTO.builder()
+                    .feedItemId("SERV_" + s.getServiceId())
+                    .itemType("SERVICE")
+                    .businessId(s.getBusinessId())
+                    .businessName(s.getBusinessName())
+                    .businessLogoUrl(null)
+                    .distanceKm(s.getDistance())
+                    .createdAt(null)
+                    .payload(s)
+                    .build());
+        }
+
+        // Sort by distance to keep strictly hyperlocal relevance
+        blended.sort(java.util.Comparator.comparingDouble(a -> a.getDistanceKm() != null ? a.getDistanceKm() : 0.0));
+
+        if (blended.size() > safeLimit) {
+            return blended.subList(0, safeLimit);
+        }
+        return blended;
     }
 
     // =========================================================

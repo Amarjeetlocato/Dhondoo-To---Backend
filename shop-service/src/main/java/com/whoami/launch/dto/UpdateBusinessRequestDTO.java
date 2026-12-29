@@ -26,10 +26,10 @@ public class UpdateBusinessRequestDTO {
     private String openingTime;
     private String closingTime;
     private String bannerUrl;
+    private String businessLogoUrl;
     private String upiId;
     private String upiId2;
-    private String paymentQrCode1Url;
-    private String paymentQrCode2Url;
+
     private String paymentNotes;
     private String socialLinks;
     private String dailyStatus;

@@ -160,6 +160,11 @@ public class CustomerProfileServiceImpl
                     customerProfileDetails.getLogoUrl());
         }
 
+        if (customerProfileDetails.getCustomerBannerUrl() != null) {
+            existingProfile.setCustomerBannerUrl(
+                    customerProfileDetails.getCustomerBannerUrl());
+        }
+
         CustomerProfile savedProfile =
                 customerProfileRepository.save(existingProfile);
 
@@ -176,9 +181,11 @@ public class CustomerProfileServiceImpl
                             .userId(savedProfile.getUserId())
                             .fullName(savedProfile.getFullName())
                             .email(savedProfile.getEmail())
+                            .logoUrl(savedProfile.getLogoUrl())
+                            .customerBannerUrl(savedProfile.getCustomerBannerUrl())
                             .changes(changes)
                             .build());
-        } else if (customerProfileDetails.getLogoUrl() != null) {
+        } else if (customerProfileDetails.getLogoUrl() != null || customerProfileDetails.getCustomerBannerUrl() != null) {
 
             customerEventProducer.publishCustomerProfileUpdated(
                     CustomerProfileUpdatedEvent.builder()
@@ -186,6 +193,8 @@ public class CustomerProfileServiceImpl
                             .userId(savedProfile.getUserId())
                             .fullName(savedProfile.getFullName())
                             .email(savedProfile.getEmail())
+                            .logoUrl(savedProfile.getLogoUrl())
+                            .customerBannerUrl(savedProfile.getCustomerBannerUrl())
                             .changes("profileMedia")
                             .build());
         }
@@ -263,7 +272,8 @@ public class CustomerProfileServiceImpl
                 profile.getUserId(),
                 profile.getFullName(),
                 profile.getEmail(),
-                profile.getLogoUrl());
+                profile.getLogoUrl(),
+                profile.getCustomerBannerUrl());
     }
 
     @Override

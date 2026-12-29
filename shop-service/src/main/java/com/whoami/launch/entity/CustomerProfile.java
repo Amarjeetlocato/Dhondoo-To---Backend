@@ -48,6 +48,17 @@ public class CustomerProfile {
     @Column(columnDefinition = "TEXT")
     private String logoUrl;
 
+    @Column(name = "customer_banner_url", columnDefinition = "TEXT")
+    private String customerBannerUrl;
+
+    public String getCustomerBannerUrl() {
+        return customerBannerUrl;
+    }
+
+    public void setCustomerBannerUrl(String customerBannerUrl) {
+        this.customerBannerUrl = customerBannerUrl;
+    }
+
     @PrePersist
     protected void prePersist() {
         if (customerId == null) {

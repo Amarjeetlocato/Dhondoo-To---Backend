@@ -25,5 +25,7 @@ public class CustomerProfileUpdatedEvent {
     private String customerId;
     private String fullName;
     private String email;
+    private String logoUrl;
+    private String customerBannerUrl;
     private String changes;
 }

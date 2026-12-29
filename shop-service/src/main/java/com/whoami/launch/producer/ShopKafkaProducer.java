@@ -93,7 +93,7 @@ public class ShopKafkaProducer {
                         .businessName(business.getBusinessName())
                         .slug(business.getSlug())
                         .mobileNumber(business.getMobileNumber())
-                        .logoUrl(business.getBannerUrl())
+                        .logoUrl(business.getBusinessLogoUrl())
                         .bannerUrl(business.getBannerUrl())
                         .build();
 
@@ -169,7 +169,7 @@ public class ShopKafkaProducer {
                         .businessName(business.getBusinessName())
                         .mobileNumber(business.getMobileNumber())
                         .slug(business.getSlug())
-                        .logoUrl(business.getBannerUrl())
+                        .logoUrl(business.getBusinessLogoUrl())
                         .bannerUrl(business.getBannerUrl())
                         .changes(changes)
                         .build();
@@ -201,7 +201,7 @@ public class ShopKafkaProducer {
                                 .businessId(business.getBusinessId())
                                 .userId(business.getUserId())
                                 .businessName(business.getBusinessName())
-                                .logoUrl(business.getBannerUrl())
+                                .logoUrl(business.getBusinessLogoUrl())
                                 .bannerUrl(business.getBannerUrl())
                                 .previousStatus(previousStatus)
                                 .businessStatus(
@@ -233,8 +233,8 @@ public class ShopKafkaProducer {
                         .businessId(business.getBusinessId())
                         .userId(business.getUserId())
                         .businessName(business.getBusinessName())
-                        .logoUrl(null)
-                        .bannerUrl(null)
+                        .logoUrl(business.getBusinessLogoUrl())
+                        .bannerUrl(business.getBannerUrl())
                         .build();
 
                 kafkaTemplate.send(

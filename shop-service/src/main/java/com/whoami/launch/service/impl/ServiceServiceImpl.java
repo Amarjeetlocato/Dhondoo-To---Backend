@@ -345,10 +345,11 @@ public class ServiceServiceImpl implements ServiceService {
                         .serviceId(service.getServiceId())
                         .serviceName(service.getName())
                         .serviceThumbnail(service.getThumbnailUrl())
+                        .serviceVideo(service.getVideoUrl())
                         .businessId(business.getBusinessId())
                         .businessName(business.getBusinessName())
-                        .businessLogo(null)
-                        .businessBanner(null)
+                        .businessLogo(business.getBusinessLogoUrl())
+                        .businessBanner(business.getBannerUrl())
                         .userId(business.getUserId())
                         .build());
 
