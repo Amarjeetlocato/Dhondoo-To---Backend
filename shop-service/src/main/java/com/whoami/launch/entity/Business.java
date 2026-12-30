@@ -209,6 +209,12 @@ public class Business {
     @Column(name = "daily_status", length = 1000)
     private String dailyStatus;
 
+    @Column(name = "daily_status_image_url", columnDefinition = "TEXT")
+    private String dailyStatusImageUrl;
+
+    @Column(name = "daily_status_bg_color", length = 20)
+    private String dailyStatusBgColor;
+
     @Column(name = "daily_status_time")
     private java.time.LocalDateTime dailyStatusTime;
 

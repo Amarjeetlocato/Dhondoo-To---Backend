@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS shops (
 CREATE TABLE IF NOT EXISTS products (
     product_id VARCHAR(36) PRIMARY KEY,
     shop_id VARCHAR(36) NOT NULL,
-    product_name VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL,
     product_price DECIMAL(10, 2),
     product_description TEXT,
     quantity INT DEFAULT 0,

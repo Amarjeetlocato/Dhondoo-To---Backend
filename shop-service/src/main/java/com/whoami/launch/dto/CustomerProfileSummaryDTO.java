@@ -16,4 +16,7 @@ public class CustomerProfileSummaryDTO {
 
     private String fullName;
     private String email;
+
+    private String logoUrl;
+    private String customerBannerUrl;
 }

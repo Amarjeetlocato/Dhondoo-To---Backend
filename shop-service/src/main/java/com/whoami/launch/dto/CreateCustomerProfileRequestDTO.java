@@ -21,7 +21,6 @@ public class CreateCustomerProfileRequestDTO {
     @Email(message = "Valid email is required")
     private String email;
 
-    @NotBlank(message = "Logo URL is required")
     private String logoUrl;
     private String customerBannerUrl;
 }

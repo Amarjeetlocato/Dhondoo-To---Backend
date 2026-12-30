@@ -25,12 +25,16 @@ public class UpdateBusinessRequestDTO {
     private Boolean autoMode;
     private String openingTime;
     private String closingTime;
+
     private String bannerUrl;
     private String businessLogoUrl;
+
     private String upiId;
     private String upiId2;
 
     private String paymentNotes;
     private String socialLinks;
     private String dailyStatus;
+    private String dailyStatusImageUrl;
+    private String dailyStatusBgColor;
 }

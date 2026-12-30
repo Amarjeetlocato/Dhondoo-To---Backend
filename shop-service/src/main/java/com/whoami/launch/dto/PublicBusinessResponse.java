@@ -38,6 +38,9 @@ public class PublicBusinessResponse {
     private LocalTime openingTime;
     private LocalTime closingTime;
 
+    private String bannerUrl;
+    private String businessLogoUrl;
+
     private Long followers;
     private Double averageRating;
     private Long totalReviews;

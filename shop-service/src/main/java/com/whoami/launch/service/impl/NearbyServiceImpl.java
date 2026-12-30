@@ -427,15 +427,22 @@ public class NearbyServiceImpl implements NearbyService {
         List<NearbyProductDTO> products = findNearbyProducts(latitude, longitude, safeRadius, safeLimit);
         List<NearbyServiceDTO> services = findNearbyServices(latitude, longitude, safeRadius, safeLimit);
 
+        Map<String, BusinessDistance> nearbyBusinesses =
+                findNearbyBusinessMap(latitude, longitude, safeRadius, false);
+
         List<FeedItemDTO> blended = new java.util.ArrayList<>();
 
         for (NearbyReelDTO r : reels) {
+            BusinessDistance bd = nearbyBusinesses.get(r.getBusinessId());
+            String bizName = bd != null ? bd.business().getBusinessName() : null;
+            String bizLogo = bd != null ? bd.business().getBusinessLogoUrl() : null;
+
             blended.add(FeedItemDTO.builder()
                     .feedItemId("REEL_" + r.getReelId())
                     .itemType("REEL")
                     .businessId(r.getBusinessId())
-                    .businessName(null)
-                    .businessLogoUrl(null)
+                    .businessName(bizName)
+                    .businessLogoUrl(bizLogo)
                     .distanceKm(r.getDistance())
                     .createdAt(null)
                     .payload(r)
@@ -443,12 +450,16 @@ public class NearbyServiceImpl implements NearbyService {
         }
 
         for (NearbyProductDTO p : products) {
+            BusinessDistance bd = nearbyBusinesses.get(p.getBusinessId());
+            String bizName = bd != null ? bd.business().getBusinessName() : null;
+            String bizLogo = bd != null ? bd.business().getBusinessLogoUrl() : null;
+
             blended.add(FeedItemDTO.builder()
                     .feedItemId("PROD_" + p.getProductId())
                     .itemType("PRODUCT")
                     .businessId(p.getBusinessId())
-                    .businessName(null)
-                    .businessLogoUrl(null)
+                    .businessName(bizName)
+                    .businessLogoUrl(bizLogo)
                     .distanceKm(p.getDistance())
                     .createdAt(null)
                     .payload(p)
@@ -456,12 +467,16 @@ public class NearbyServiceImpl implements NearbyService {
         }
 
         for (NearbyServiceDTO s : services) {
+            BusinessDistance bd = nearbyBusinesses.get(s.getBusinessId());
+            String bizName = s.getBusinessName() != null ? s.getBusinessName() : (bd != null ? bd.business().getBusinessName() : null);
+            String bizLogo = bd != null ? bd.business().getBusinessLogoUrl() : null;
+
             blended.add(FeedItemDTO.builder()
                     .feedItemId("SERV_" + s.getServiceId())
                     .itemType("SERVICE")
                     .businessId(s.getBusinessId())
-                    .businessName(s.getBusinessName())
-                    .businessLogoUrl(null)
+                    .businessName(bizName)
+                    .businessLogoUrl(bizLogo)
                     .distanceKm(s.getDistance())
                     .createdAt(null)
                     .payload(s)
@@ -469,15 +484,17 @@ public class NearbyServiceImpl implements NearbyService {
         }
 
         // Include Daily Statuses from nearby businesses
-        Map<String, BusinessDistance> nearbyBusinesses =
-                findNearbyBusinessMap(latitude, longitude, safeRadius, false);
-
         for (BusinessDistance bd : nearbyBusinesses.values()) {
             Business b = bd.business();
-            if (b.getDailyStatus() != null && !b.getDailyStatus().trim().isEmpty()) {
+            boolean hasText = b.getDailyStatus() != null && !b.getDailyStatus().trim().isEmpty();
+            boolean hasImg = b.getDailyStatusImageUrl() != null && !b.getDailyStatusImageUrl().trim().isEmpty();
+
+            if (hasText || hasImg) {
                 Map<String, Object> statusPayload = new java.util.HashMap<>();
                 statusPayload.put("dailyStatus", b.getDailyStatus());
                 statusPayload.put("dailyStatusText", b.getDailyStatus());
+                statusPayload.put("dailyStatusImageUrl", b.getDailyStatusImageUrl());
+                statusPayload.put("dailyStatusBgColor", b.getDailyStatusBgColor());
                 statusPayload.put("dailyStatusTime", b.getDailyStatusTime() != null ? b.getDailyStatusTime().toString() : null);
                 statusPayload.put("businessName", b.getBusinessName());
                 statusPayload.put("businessLogoUrl", b.getBusinessLogoUrl());

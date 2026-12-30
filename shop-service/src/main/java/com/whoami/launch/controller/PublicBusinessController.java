@@ -7,12 +7,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.whoami.launch.dto.DailyStatusResponseDTO;
 import com.whoami.launch.dto.PageResponse;
 import com.whoami.launch.dto.ProductResponseDTO;
 import com.whoami.launch.dto.PublicBusinessResponse;
 import com.whoami.launch.dto.ReelResponseDTO;
 import com.whoami.launch.dto.ReviewResponse;
 import com.whoami.launch.dto.ServiceResponseDTO;
+import com.whoami.launch.service.BusinessService;
 import com.whoami.launch.service.PublicBusinessService;
 
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class PublicBusinessController {
 
     private final PublicBusinessService publicBusinessService;
+    private final BusinessService businessService;
 
     // ================= PUBLIC BUSINESS =================
 
@@ -33,6 +36,40 @@ public class PublicBusinessController {
         return ResponseEntity.ok(
                 publicBusinessService.getBusinessBySlug(slug)
         );
+    }
+
+    // ================= DAILY STATUS =================
+
+    @GetMapping("/{slug}/daily-status")
+    public ResponseEntity<DailyStatusResponseDTO> getDailyStatus(
+            @PathVariable String slug) {
+
+        PublicBusinessResponse biz = publicBusinessService.getBusinessBySlug(slug);
+        if (biz == null || biz.getBusinessId() == null) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return businessService.getBusinessById(biz.getBusinessId())
+                .map(b -> {
+                    boolean hasText = b.getDailyStatus() != null && !b.getDailyStatus().trim().isEmpty();
+                    boolean hasImg = b.getDailyStatusImageUrl() != null && !b.getDailyStatusImageUrl().trim().isEmpty();
+                    boolean isActive = hasText || hasImg;
+
+                    DailyStatusResponseDTO dto = DailyStatusResponseDTO.builder()
+                            .businessId(b.getBusinessId())
+                            .businessName(b.getBusinessName())
+                            .businessLogoUrl(b.getBusinessLogoUrl())
+                            .dailyStatus(b.getDailyStatus())
+                            .dailyStatusText(b.getDailyStatus())
+                            .dailyStatusImageUrl(b.getDailyStatusImageUrl())
+                            .dailyStatusBgColor(b.getDailyStatusBgColor())
+                            .dailyStatusTime(b.getDailyStatusTime())
+                            .hasActiveStatus(isActive)
+                            .build();
+
+                    return ResponseEntity.ok(dto);
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     // ================= PRODUCTS =================

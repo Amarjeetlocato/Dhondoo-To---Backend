@@ -227,6 +227,14 @@ public class BusinessServiceImpl implements BusinessService {
             existingBusiness.setDailyStatusTime(java.time.LocalDateTime.now());
         }
 
+        if (businessDetails.getDailyStatusImageUrl() != null) {
+            existingBusiness.setDailyStatusImageUrl(businessDetails.getDailyStatusImageUrl());
+        }
+
+        if (businessDetails.getDailyStatusBgColor() != null) {
+            existingBusiness.setDailyStatusBgColor(businessDetails.getDailyStatusBgColor());
+        }
+
 
 
         if (businessDetails.getPaymentNotes() != null) {
@@ -242,6 +250,11 @@ public class BusinessServiceImpl implements BusinessService {
         if (businessDetails.getBannerUrl() != null) {
             existingBusiness.setBannerUrl(
                     businessDetails.getBannerUrl());
+        }
+
+        if (businessDetails.getBusinessLogoUrl() != null) {
+            existingBusiness.setBusinessLogoUrl(
+                    businessDetails.getBusinessLogoUrl());
         }
 
         Business savedBusiness =
@@ -400,7 +413,9 @@ public class BusinessServiceImpl implements BusinessService {
                 business.getLatitude(),
                 business.getLongitude(),
                 business.getAddress(),
-                business.getMobileNumber());
+                business.getMobileNumber(),
+                business.getBannerUrl(),
+                business.getBusinessLogoUrl());
     }
 
     @Override

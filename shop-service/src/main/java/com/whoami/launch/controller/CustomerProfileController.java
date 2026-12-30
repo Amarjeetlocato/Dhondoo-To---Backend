@@ -6,14 +6,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.whoami.launch.dto.ApiResponse;
+import com.whoami.launch.dto.CreateCustomerProfileRequestDTO;
 import com.whoami.launch.dto.CustomerProfileResponseDTO;
+import com.whoami.launch.dto.UpdateCustomerProfileRequestDTO;
 import com.whoami.launch.entity.CustomerProfile;
 import com.whoami.launch.service.CustomerProfileService;
 
@@ -26,6 +31,30 @@ import lombok.RequiredArgsConstructor;
 public class CustomerProfileController {
 
     private final CustomerProfileService customerProfileService;
+
+    // ================= CREATE =================
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<CustomerProfileResponseDTO>>
+    createCustomerProfile(
+            @Valid @RequestBody CreateCustomerProfileRequestDTO request) {
+
+        CustomerProfile profile = new CustomerProfile();
+        profile.setUserId(request.getUserId());
+        profile.setFullName(request.getFullName());
+        profile.setEmail(request.getEmail());
+        profile.setLogoUrl(request.getLogoUrl());
+        profile.setCustomerBannerUrl(request.getCustomerBannerUrl());
+
+        CustomerProfile created = customerProfileService.createCustomerProfile(profile);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                ApiResponse.success(
+                        "Customer profile created successfully",
+                        customerProfileService.toResponseDTO(created)
+                )
+        );
+    }
 
     // ================= GET ALL =================
 
@@ -111,18 +140,32 @@ public class CustomerProfileController {
                 );
     }
 
-    // ================= UPDATE =================
+    // ================= UPDATE (ENTITY & DTO) =================
 
-    @PutMapping("/{customerId}")
+    @RequestMapping(value = "/{customerId}", method = {RequestMethod.PATCH, RequestMethod.PUT})
     public ResponseEntity<ApiResponse<CustomerProfileResponseDTO>>
     updateCustomerProfile(
             @PathVariable String customerId,
-            @Valid @RequestBody CustomerProfile customerProfileDetails) {
+            @RequestBody UpdateCustomerProfileRequestDTO request) {
+
+        CustomerProfile details = new CustomerProfile();
+        if (request.getFullName() != null && !request.getFullName().isBlank()) {
+            details.setFullName(request.getFullName());
+        }
+        if (request.getEmail() != null && !request.getEmail().isBlank()) {
+            details.setEmail(request.getEmail());
+        }
+        if (request.getLogoUrl() != null) {
+            details.setLogoUrl(request.getLogoUrl());
+        }
+        if (request.getCustomerBannerUrl() != null) {
+            details.setCustomerBannerUrl(request.getCustomerBannerUrl());
+        }
 
         CustomerProfile updatedProfile =
                 customerProfileService.updateCustomerProfile(
                         customerId,
-                        customerProfileDetails
+                        details
                 );
 
         return ResponseEntity.ok(

@@ -69,8 +69,6 @@ public class CreateBusinessRequestDTO {
     @NotNull(message = "Auto mode flag is required")
     private Boolean autoMode;
 
-    @NotBlank(message = "Banner URL is required")
     private String bannerUrl;
-
     private String businessLogoUrl;
 }

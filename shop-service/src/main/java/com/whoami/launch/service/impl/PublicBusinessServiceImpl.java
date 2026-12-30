@@ -99,6 +99,12 @@ public class PublicBusinessServiceImpl
         response.setClosingTime(
                 business.getClosingTime());
 
+        response.setBannerUrl(
+                business.getBannerUrl());
+
+        response.setBusinessLogoUrl(
+                business.getBusinessLogoUrl());
+
         response.setFollowers(0L);
 
         response.setAverageRating(null);

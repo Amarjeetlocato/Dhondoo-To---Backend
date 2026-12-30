@@ -22,5 +22,8 @@ public class BusinessSummaryDTO {
 
     private String address;
     private String mobileNumber;
+
+    private String bannerUrl;
+    private String businessLogoUrl;
 }
 

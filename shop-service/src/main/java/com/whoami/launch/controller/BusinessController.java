@@ -20,6 +20,7 @@ import com.whoami.launch.dto.ApiResponse;
 import com.whoami.launch.dto.BusinessResponseDTO;
 import com.whoami.launch.dto.BusinessStatusUpdateRequest;
 import com.whoami.launch.dto.CreateBusinessRequestDTO;
+import com.whoami.launch.dto.DailyStatusResponseDTO;
 import com.whoami.launch.dto.UpdateBusinessRequestDTO;
 import com.whoami.launch.entity.Business;
 import com.whoami.launch.entity.BusinessAccessState;
@@ -185,6 +186,7 @@ public class BusinessController {
         business.setAcceptingOrders(request.getAcceptingOrders() != null ? request.getAcceptingOrders() : true);
         business.setAutoMode(request.getAutoMode() != null ? request.getAutoMode() : false);
         business.setBannerUrl(request.getBannerUrl());
+        business.setBusinessLogoUrl(request.getBusinessLogoUrl());
 
         Business createdBusiness = businessService.createBusiness(business);
         return ResponseEntity.ok(businessService.toResponseDTO(createdBusiness));
@@ -257,7 +259,63 @@ public class BusinessController {
     }
 
     /**
-     * 12. REQUEST DETAILS CHANGE
+     * 12. GET DAILY STATUS BY BUSINESS ID
+     */
+    @GetMapping("/{businessId}/daily-status")
+    public ResponseEntity<DailyStatusResponseDTO> getDailyStatus(@PathVariable String businessId) {
+        return businessService.getBusinessById(businessId)
+                .map(b -> {
+                    boolean hasText = b.getDailyStatus() != null && !b.getDailyStatus().trim().isEmpty();
+                    boolean hasImg = b.getDailyStatusImageUrl() != null && !b.getDailyStatusImageUrl().trim().isEmpty();
+                    boolean isActive = hasText || hasImg;
+
+                    DailyStatusResponseDTO dto = DailyStatusResponseDTO.builder()
+                            .businessId(b.getBusinessId())
+                            .businessName(b.getBusinessName())
+                            .businessLogoUrl(b.getBusinessLogoUrl())
+                            .dailyStatus(b.getDailyStatus())
+                            .dailyStatusText(b.getDailyStatus())
+                            .dailyStatusImageUrl(b.getDailyStatusImageUrl())
+                            .dailyStatusBgColor(b.getDailyStatusBgColor())
+                            .dailyStatusTime(b.getDailyStatusTime())
+                            .hasActiveStatus(isActive)
+                            .build();
+
+                    return ResponseEntity.ok(dto);
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /**
+     * 13. DELETE / CLEAR DAILY STATUS BY BUSINESS ID
+     */
+    @DeleteMapping("/{businessId}/daily-status")
+    public ResponseEntity<DailyStatusResponseDTO> deleteDailyStatus(@PathVariable String businessId) {
+        Business businessDetails = new Business();
+        businessDetails.setDailyStatus("");
+        businessDetails.setDailyStatusImageUrl("");
+        businessDetails.setDailyStatusBgColor("#FFFFFF");
+
+        Business updated = businessService.updateBusiness(businessId, businessDetails);
+        if (updated != null) {
+            DailyStatusResponseDTO dto = DailyStatusResponseDTO.builder()
+                    .businessId(updated.getBusinessId())
+                    .businessName(updated.getBusinessName())
+                    .businessLogoUrl(updated.getBusinessLogoUrl())
+                    .dailyStatus("")
+                    .dailyStatusText("")
+                    .dailyStatusImageUrl("")
+                    .dailyStatusBgColor("#FFFFFF")
+                    .dailyStatusTime(null)
+                    .hasActiveStatus(false)
+                    .build();
+            return ResponseEntity.ok(dto);
+        }
+        return ResponseEntity.notFound().build();
+    }
+
+    /**
+     * 14. REQUEST DETAILS CHANGE
      */
     @PostMapping("/{businessId}/change-request")
     public ResponseEntity<ApiResponse<String>> requestBusinessDetailsChange(
