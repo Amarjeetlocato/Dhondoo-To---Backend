@@ -252,6 +252,8 @@ public class NearbyServiceImpl implements NearbyService {
                     }
                     List<String> images = product.getProductImages();
                     String firstImage = (images != null && !images.isEmpty()) ? images.get(0) : null;
+                    String stockStatus = product.getStockStatus() != null ? product.getStockStatus().name() : "AVAILABLE";
+                    String visibility = product.getVisibility() != null ? product.getVisibility().name() : "PUBLIC";
                     return new NearbyProductDTO(
                             product.getProductId(),
                             product.getProductName(),
@@ -260,7 +262,10 @@ public class NearbyServiceImpl implements NearbyService {
                             product.getProductDescription(),
                             bd.distance(),
                             images,
-                            firstImage);
+                            firstImage,
+                            stockStatus,
+                            product.getQuantity(),
+                            visibility);
                 })
                 .filter(Objects::nonNull)
                 .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
@@ -296,6 +301,7 @@ public class NearbyServiceImpl implements NearbyService {
                     if (bd == null) {
                         return null;
                     }
+                    String visibility = service.getVisibility() != null ? service.getVisibility() : "PUBLIC";
                     return new NearbyServiceDTO(
                             service.getServiceId(),
                             service.getName(),
@@ -305,7 +311,9 @@ public class NearbyServiceImpl implements NearbyService {
                             service.getDescription(),
                             bd.distance(),
                             service.getThumbnailUrl(),
-                            service.getVideoUrl());
+                            service.getVideoUrl(),
+                            "AVAILABLE",
+                            visibility);
                 })
                 .filter(Objects::nonNull)
                 .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))

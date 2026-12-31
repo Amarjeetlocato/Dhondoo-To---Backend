@@ -22,4 +22,8 @@ public class NearbyProductDTO {
 
     private List<String> productImages;
     private String imageUrl;
+
+    private String stockStatus;
+    private Integer quantity;
+    private String visibility;
 }

@@ -22,4 +22,7 @@ public class NearbyServiceDTO {
 
     private String thumbnailUrl;
     private String videoUrl;
+
+    private String availabilityStatus;
+    private String visibility;
 }
