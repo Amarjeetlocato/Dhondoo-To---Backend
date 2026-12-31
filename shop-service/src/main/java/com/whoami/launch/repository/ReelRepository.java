@@ -20,6 +20,8 @@ public interface ReelRepository
 
     List<Reel> findByBusinessId(String businessId);
 
+    void deleteByBusinessId(String businessId);
+
     List<Reel> findByBusinessIdIn(Collection<String> businessIds);
 
     List<Reel> findByReelDescriptionContaining(String description);

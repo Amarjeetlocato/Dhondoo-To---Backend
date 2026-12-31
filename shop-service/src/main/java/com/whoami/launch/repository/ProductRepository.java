@@ -29,6 +29,8 @@ public interface ProductRepository
 
     List<Product> findByBusinessId(String businessId);
 
+    void deleteByBusinessId(String businessId);
+
     List<Product> findByBusinessIdIn(Collection<String> businessIds);
 
     List<Product> findByVisibility(ProductVisibility visibility);

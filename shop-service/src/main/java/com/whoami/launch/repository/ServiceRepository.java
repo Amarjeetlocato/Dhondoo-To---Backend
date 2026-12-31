@@ -32,6 +32,8 @@ public interface ServiceRepository
 
     List<Service> findByBusinessId(String businessId);
 
+    void deleteByBusinessId(String businessId);
+
     List<Service> findByBusinessIdIn(Collection<String> businessIds);
 
     List<Service> findByVisibility(String visibility);

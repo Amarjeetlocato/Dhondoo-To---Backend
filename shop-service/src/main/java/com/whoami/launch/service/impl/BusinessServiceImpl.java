@@ -328,9 +328,15 @@ public class BusinessServiceImpl implements BusinessService {
                                 new ResourceNotFoundException(
                                         "Business not found: " + businessId));
 
-        // Publish while the business data is still available.
+        // 1. Delete all child catalog items owned by this business (Products, Services, Reels)
+        productRepository.deleteByBusinessId(businessId);
+        serviceRepository.deleteByBusinessId(businessId);
+        reelRepository.deleteByBusinessId(businessId);
+
+        // 2. Publish deletion event to Kafka for logo/banner R2 media cleanup & notifications
         shopKafkaProducer.publishBusinessDeleted(business);
 
+        // 3. Delete the shop business record
         businessRepository.delete(business);
     }
 
