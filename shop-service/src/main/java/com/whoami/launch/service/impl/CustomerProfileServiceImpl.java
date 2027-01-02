@@ -117,7 +117,7 @@ public class CustomerProfileServiceImpl
                     p.setUserId(customerId);
                     p.setFullName("User " + customerId.replace("USER_", ""));
                     p.setEmail(customerId.toLowerCase() + "@dhondoto.com");
-                    return p;
+                     return p;
                 });
 
         boolean nameChanged = false;

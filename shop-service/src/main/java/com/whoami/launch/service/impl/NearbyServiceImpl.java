@@ -249,7 +249,7 @@ public class NearbyServiceImpl implements NearbyService {
                     BusinessDistance bd = nearbyBusinesses.get(product.getBusinessId());
                     if (bd == null) {
                         return null;
-                    }
+                        }
                     List<String> images = product.getProductImages();
                     String firstImage = (images != null && !images.isEmpty()) ? images.get(0) : null;
                     String stockStatus = product.getStockStatus() != null ? product.getStockStatus().name() : "AVAILABLE";
@@ -268,6 +268,7 @@ public class NearbyServiceImpl implements NearbyService {
                             visibility);
                 })
                 .filter(Objects::nonNull)
+                .filter(dto -> dto.getVisibility() == null || "PUBLIC".equalsIgnoreCase(dto.getVisibility()))
                 .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
                 .limit(safeLimit)
                 .collect(Collectors.toList());
@@ -316,6 +317,7 @@ public class NearbyServiceImpl implements NearbyService {
                             visibility);
                 })
                 .filter(Objects::nonNull)
+                .filter(dto -> dto.getVisibility() == null || "PUBLIC".equalsIgnoreCase(dto.getVisibility()))
                 .sorted((a, b) -> Double.compare(a.getDistance(), b.getDistance()))
                 .limit(safeLimit)
                 .collect(Collectors.toList());
